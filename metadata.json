@@ -1,0 +1,6 @@
+{
+  "name": "mint-Banking",
+  "description": "mint-Banking digital banking office — dual-role authentication (individuals and legal entities) and rich transaction dashboards in English and Ukrainian, wired to the coremint REST backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
