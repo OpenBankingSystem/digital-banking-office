@@ -7,7 +7,12 @@ export const INPUT = 'w-full rounded-xl border border-slate-200 bg-white p-3 tex
 export const BUTTON = 'inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed';
 export const PRIMARY = 'inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed';
 
+const FIELDS: Record<string, [string, string]> = {
+  account: ['payee IBAN', 'IBAN отримувача'], iban: ['IBAN', 'IBAN'], name: ['name', 'назва'], taxId: ['tax ID', 'ЄДРПОУ або РНОКПП'], bankName: ['bank name', 'назва банку'], bankCode: ['bank code', 'МФО банку'], purpose: ['purpose', 'призначення'], amountMinor: ['amount', 'сума'],
+  documentNumber: ['document number', 'номер документа'], sourceAccountId: ['debit account', 'рахунок списання'], startDate: ['first payment', 'перший платіж'], endDate: ['last day', 'останній день'], termDays: ['term', 'строк'], fundingAccountId: ['debit account', 'рахунок списання'], returnAccountId: ['account to return to', 'рахунок повернення'], contractDate: ['contract date', 'дата договору'], service: ['service', 'послуга'],
+};
 const CODES: Record<string, [string, string]> = {
+  ACCESS_DENIED: ['You do not have permission for this action.', 'Недостатньо прав для цієї дії.'],
   SIGNATURE_REQUIRED: ['The document is not signed yet.', 'Документ ще не підписано.'],
   SIGNED_CONDITIONS_CHANGED: ['The account has changed since signing. Cancel and prepare the document again.', 'Рахунок змінився після підпису. Скасуйте документ і підготуйте його знову.'],
   SIGNING_REQUEST_CHANGED: ['Open the signing again.', 'Відкрийте підпис знову.'],
@@ -35,7 +40,10 @@ const CODES: Record<string, [string, string]> = {
   PLAN_CHANGED: ['The plan has changed. Refresh and try again.', 'План уже змінився. Оновіть дані й повторіть.'],
 };
 export const errorCode = (error: unknown) => error instanceof ApiError ? String((error.body as { code?: string } | null)?.code ?? '') : '';
+export const codeText = (code: string, uk: boolean) => CODES[code]?.[uk ? 1 : 0] ?? code;
 export function errorText(error: unknown, uk: boolean): string {
+  const issues = error instanceof ApiError ? (error.body as { issues?: { field: string; code: string; severity?: string }[] } | null)?.issues?.filter(item => item.severity !== 'WARNING') : undefined;
+  if (issues?.length) return `${uk ? 'Перевірте' : 'Check'}: ${[...new Set(issues.map(item => FIELDS[item.field.split('.').at(-1)!]?.[uk ? 1 : 0] ?? item.code))].join(', ')}.`;
   const known = CODES[errorCode(error)];
   if (known) return known[uk ? 1 : 0];
   if (error instanceof ApiError) {
