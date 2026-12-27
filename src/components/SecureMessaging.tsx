@@ -27,6 +27,7 @@ const statusStyle: Record<TicketStatus, string> = {
 const fieldClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50';
 const aborted = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
 const sizeLabel = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+const REFRESH_MS = 20_000;
 interface PendingUpload { ticketId: string; messageId: string | null; files: File[] }
 
 export const SecureMessaging: React.FC<SecureMessagingProps> = ({ currentLanguage, username, addNotification }) => {
@@ -140,6 +141,31 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({ currentLanguag
       .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
     return () => controller.abort();
   }, [selectedId, creating, detailReload]);
+
+  // The bank's answer appears without a manual refresh. A failed attempt waits for the next one.
+  const open = useRef({ busy, details, selectedId, creating });
+  open.current = { busy, details, selectedId, creating };
+  useEffect(() => {
+    let controller = new AbortController();
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible' || open.current.busy || open.current.creating) return;
+      controller.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      try {
+        const items = await ticketsApi.listTickets(signal);
+        if (signal.aborted || open.current.busy) return;
+        setTickets(items);
+        const { details: shown } = open.current;
+        const fresh = items.find(item => item.id === shown?.ticket.id);
+        if (!shown || !fresh || fresh.version === shown.ticket.version) return;
+        const value = await ticketsApi.getTicketDetails(fresh.id, signal);
+        if (!signal.aborted && !open.current.busy && open.current.selectedId === fresh.id) setDetails(value);
+      } catch { /* The buttons on the screen report errors. */ }
+    };
+    const timer = setInterval(() => void refresh(), REFRESH_MS);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, []);
 
   const visibleTickets = useMemo(() => tickets.filter(item =>
     (statusFilter === 'ALL' || item.status === statusFilter) &&
@@ -295,7 +321,7 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({ currentLanguag
       </div>}
       <div className="grid h-[clamp(34rem,calc(100dvh-12rem),46rem)] min-w-0 gap-4 lg:h-[clamp(26rem,calc(100dvh-22rem),52rem)] lg:grid-cols-[minmax(0,min(calc(40%_-_0.4rem),20rem))_minmax(0,1fr)]">
         <aside className={`${selectedId || creating ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4`}>
-          <p className="mb-3 shrink-0 text-[11px] leading-relaxed text-slate-500">{text('Звернення належать вашому користувачу та спільні для профілів компаній.', 'Tickets belong to your user and are shared across company profiles.')}</p>
+          <p className="mb-3 shrink-0 text-[11px] leading-relaxed text-slate-500">{text('Звернення бачать усі користувачі компанії, які мають доступ до повідомлень.', 'Everyone in the company with access to messages sees these tickets.')}</p>
           <div className="relative shrink-0"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label={text('Пошук звернень', 'Search tickets')} value={query} onChange={event => setQuery(event.target.value)} placeholder={text('Пошук за темою або номером', 'Search title or reference')} className={`${fieldClass} pl-9`} /></div>
           <select aria-label={text('Статус звернення', 'Ticket status')} value={statusFilter} onChange={event => setStatusFilter(event.target.value as TicketStatus | 'ALL')} className={`${fieldClass} my-3 shrink-0 text-xs`}><option value="ALL">{text('Усі статуси', 'All statuses')}</option>{statuses.map(status => <option key={status} value={status}>{statusText[currentLanguage][status]}</option>)}</select>
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
