@@ -5,7 +5,7 @@ import type { Deposit, Instruction, Kind, Product, Terms } from '../../api/termD
 import { usePageBack } from '../../navigation';
 import { PagePanel } from '../PagePanel';
 import { Badge, BUTTON, CELL, Content, day, Field, Heading, INPUT, kyivDay, moment, money, Note, NUMBER, PRIMARY, Problem, Rows, Table, Tabs, toMinor, useAction, useLoad, type States } from './kit';
-import { SigningCard } from './SigningCard';
+import { isSigned, SigningCard } from './SigningCard';
 
 const DEPOSIT: States = { ACTIVE: ['Active', 'Діє', 'good'], MATURED: ['Term is over', 'Строк закінчився', 'wait'], CLOSED: ['Closed', 'Закрито', 'muted'] };
 export const INSTRUCTION: States = { DRAFT: ['Draft', 'Чернетка', 'muted'], READY: ['To sign', 'Підписується', 'wait'], AUTHORIZED: ['Signed', 'Підписано', 'move'], QUEUED: ['Queued', 'У черзі', 'move'], SENDING: ['Sending', 'Надсилається', 'move'], IN_BANK: ['In the bank', 'У банку', 'move'], EXECUTED: ['Done', 'Виконано', 'good'], REJECTED: ['Rejected', 'Відхилено', 'bad'], FAILED: ['Not sent', 'Не надіслано', 'bad'], CANCELLED: ['Cancelled', 'Скасовано', 'muted'] };
@@ -74,13 +74,13 @@ function DepositPage({ id, uk, accounts, onClose, onInstruction }: Common & { id
       {orders.length > 0 && <section className="space-y-3"><h3 className="text-sm font-bold">{uk ? 'Доручення' : 'Instructions'}</h3><Orders uk={uk} list={orders} onOpen={onInstruction} /></section>}</div>; }}</Content></PagePanel>;
 }
 function InstructionPage({ id, uk, accounts, onClose }: Common & { id: string; onClose: () => void }) {
-  const loaded = useLoad(useCallback((signal: AbortSignal) => api.instruction(id, signal), [id]), uk); const { busy, error, run } = useAction(uk); const iban = (account?: string) => accounts.find(item => item.id === account)?.iban;
+  const loaded = useLoad(useCallback((signal: AbortSignal) => api.instruction(id, signal), [id]), uk); const { busy, error, run } = useAction(uk); const [signed, setSigned] = useState(false); const iban = (account?: string) => accounts.find(item => item.id === account)?.iban;
   const step = (item: Instruction, name: Parameters<typeof api.step>[1]) => void run(`${name}:${item.revision}`, key => api.step(item, name, key), loaded.reload);
   return <PagePanel title={loaded.data ? KINDS[loaded.data.terms.kind][uk ? 1 : 0] : (uk ? 'Доручення' : 'Instruction')} onBack={onClose} busy={!!busy}><Content of={loaded} uk={uk}>{item => <div className="space-y-6">
     <Rows items={([[uk ? 'Стан' : 'State', <Badge state={item.state} states={INSTRUCTION} uk={uk} />], [uk ? 'Депозит' : 'Deposit', item.agreed?.productName ?? item.terms.productCode], [uk ? 'Сума' : 'Amount', item.terms.amountMinor ? money(item.terms.amountMinor, item.agreed?.currency ?? 'UAH', uk) : null], [uk ? 'Строк, днів' : 'Term, days', item.terms.termDays], [uk ? 'Ставка' : 'Rate', item.agreed?.annualRate != null ? percent(item.agreed.annualRate, uk) : null], [uk ? 'Звідки' : 'From', iban(item.terms.fundingAccountId)], [uk ? 'Куди' : 'To', iban(item.terms.returnAccountId)], [uk ? 'Відповідь банку' : 'Answer of the bank', item.failureCode]] as [string, ReactNode][]).filter(([, value]) => value != null)} /><Problem text={error} />
-    {item.state === 'READY' && item.signing && <SigningCard key={item.signing.requestId} requestId={item.signing.requestId} uk={uk} onSigned={() => undefined} />}
+    {item.state === 'READY' && item.signing && <SigningCard key={item.signing.requestId} requestId={item.signing.requestId} uk={uk} onSigned={request => setSigned(isSigned(request))} />}
     <div className="flex flex-wrap gap-2">{item.state === 'DRAFT' && <button className={PRIMARY} disabled={!!busy} onClick={() => step(item, 'ready')}>{uk ? 'Перейти до підпису' : 'Go to signing'}</button>}
-      {item.state === 'READY' && (item.signing ? <button className={PRIMARY} disabled={!!busy} onClick={() => step(item, 'authorize')}>{uk ? 'Прийняти підписи' : 'Accept the signatures'}</button> : <button className={PRIMARY} disabled={!!busy} onClick={() => step(item, 'signing')}>{uk ? 'Відкрити підпис' : 'Open the signing'}</button>)}
+      {item.state === 'READY' && (item.signing ? <button className={PRIMARY} disabled={!!busy || !signed} onClick={() => step(item, 'authorize')}>{uk ? 'Прийняти підписи' : 'Accept the signatures'}</button> : <button className={PRIMARY} disabled={!!busy} onClick={() => step(item, 'signing')}>{uk ? 'Відкрити підпис' : 'Open the signing'}</button>)}
       {item.state === 'AUTHORIZED' && <button className={PRIMARY} disabled={!!busy} onClick={() => step(item, 'submit')}>{uk ? 'Надіслати в банк' : 'Send to the bank'}</button>}{item.retryable && <button className={PRIMARY} disabled={!!busy} onClick={() => step(item, 'retry')}>{uk ? 'Надіслати ще раз' : 'Send again'}</button>}
       {['DRAFT', 'READY', 'AUTHORIZED'].includes(item.state) && <button className={BUTTON} disabled={!!busy} onClick={() => step(item, 'cancel')}>{uk ? 'Скасувати' : 'Cancel'}</button>}{['QUEUED', 'SENDING', 'IN_BANK'].includes(item.state) && <button className={BUTTON} onClick={loaded.reload}>{uk ? 'Оновити стан' : 'Refresh the state'}</button>}</div></div>}</Content></PagePanel>;
 }

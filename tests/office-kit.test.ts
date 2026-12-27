@@ -22,3 +22,11 @@ test('a register is processed portion by portion and refusals are reported', asy
     await assert.rejects(command('batch', 'submit'), /INTERRUPTED/);
   } finally { globalThis.fetch = original; clearTokens(); }
 });
+test('a signer sees every amount under its own name', async () => {
+  const { facts } = await import('../src/components/office/SigningCard');
+  const shown = facts(JSON.stringify({ type: 'DOMESTIC', sourceAccountId: 'x', amountMinor: 65500, currency: 'UAH', purpose: 'Оплата', documentDate: '2026-10-12', beneficiary: { name: 'ТОВ Друг', account: 'UA1' }, domestic: { vatAmountMinor: 10917 }, feeMinor: 100, taxes: [{ amountMinor: 1 }, { amountMinor: 2 }] }), true);
+  const names = shown.map(([name]) => name);
+  assert.deepEqual(names, ['Сума', 'Валюта', 'Призначення', 'Дата документа', 'Отримувач', 'Рахунок отримувача', 'У тому числі ПДВ', 'feeMinor', 'Податок', 'Податок (2)']);
+  assert.deepEqual(facts('{"schedule":{"cadence":"CADENCE_MONTHLY","nonWorkingDay":"NON_WORKING_DAY_RULE_NEXT"}}', true), [['Повторюється', 'Щомісяця'], ['У неробочий день', 'Наступного робочого дня']]);
+  assert.match(shown[0][1], /655,00/); assert.equal(shown[3][1], '12.10.2026');
+});

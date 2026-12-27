@@ -123,7 +123,7 @@ export function submitPayment<T>(paymentId: string, expectedRevision: number, ke
 }
 
 export interface PendingRequest { id: string; resourceType: string; resourceId: string; expiresAt: string; available: boolean; codeRequired: boolean }
-export interface PendingSignatures { total: number; truncated: boolean; companies: { companyId: string; name: string; requests: PendingRequest[] }[] }
+export interface PendingSignatures { total: number; truncated: boolean; companies: { companyId: string; name: string; current: boolean; requests: PendingRequest[] }[] }
 /** What waits for this person's signature in every company they belong to. */
 export function pending(signal?: AbortSignal): Promise<PendingSignatures> { return api.get(`${root}/pending`, { signal }); }
 export function createStandingOrderRequest(id: string, key: string): Promise<SigningRequest> {

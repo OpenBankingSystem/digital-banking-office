@@ -16,6 +16,7 @@ import { AcquiringView } from './office/AcquiringView';
 import { BudgetView } from './office/BudgetView';
 import { DepositsView } from './office/DepositsView';
 import { PayoutsView } from './office/PayoutsView';
+import { SectionBoundary } from './office/SectionBoundary';
 import { StandingOrdersView } from './office/StandingOrdersView';
 import { PendingSignaturesView } from './office/PendingSignatures';
 interface DashboardViewProps {
@@ -372,10 +373,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ currentLanguage, o
         </> : activeMenuTab === 'accounts' ? accountTable : ['payments', 'signatures', 'recurring', 'payouts', 'deposits', 'budget', 'acquiring', 'tickets', 'statements'].includes(activeMenuTab) ? (
           contextLoading || profilesLoading || contextError || !activeProfile
             ? dataState(contextLoading || profilesLoading, contextError, uk ? 'Оберіть компанію.' : 'Select a company.')
-            : <section className="rounded-3xl bg-white p-4 md:p-6 text-slate-800 border border-slate-100">{activeMenuTab === 'payments'
+            : <section className="rounded-3xl bg-white p-4 md:p-6 text-slate-800 border border-slate-100"><SectionBoundary key={`${activeMenuTab}:${refreshKey}`} uk={uk}>{activeMenuTab === 'payments'
               ? <PaymentsView key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} currentAccountsList={accounts} />
-              : activeMenuTab === 'signatures' ? <PendingSignaturesView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} companyId={activeProfile.legalEntityReference} onOpenCompany={companyId => {
-                const profile = profiles.find(item => item.legalEntityReference === companyId); if (profile) setSelectedProfileReference(profile.profileReference); }} />
+              : activeMenuTab === 'signatures' ? <PendingSignaturesView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} profiles={profiles} onOpenProfile={setSelectedProfileReference} />
               : activeMenuTab === 'recurring' ? <StandingOrdersView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
               : activeMenuTab === 'payouts' ? <PayoutsView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
               : activeMenuTab === 'deposits' ? <DepositsView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
@@ -383,7 +383,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ currentLanguage, o
               : activeMenuTab === 'acquiring' ? <AcquiringView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
               : activeMenuTab === 'statements' ? accountsError || !accounts.length ? dataState(false, accountsError, uk ? 'Для цієї компанії немає доступних рахунків.' : 'No accounts are available for this company.')
                 : <StatementsView key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} currentAccountsList={accounts} />
-              : <SecureMessaging key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} />}</section>
+              : <SecureMessaging key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} />}</SectionBoundary></section>
         ) : activeMenuTab === 'company' ? <section className={panelClass}>{contextLoading || companyError || contextError || !company ? dataState(contextLoading, contextError || companyError, uk ? 'Оберіть компанію.' : 'Select a company.') : <>
           <div className="mb-5 flex items-center gap-4">
             <CompanyAvatar name={activeCompanyName} profileReference={selectedProfileReference} logo={company.summary.logo} size="lg" />

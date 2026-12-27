@@ -7,11 +7,11 @@ const id = encodeURIComponent;
 const keyed = (key: string) => ({ headers: { 'Idempotency-Key': key } });
 export interface Issue { field: string; code: string }
 export interface Details { name: string; taxId: string; iban: string; bankName: string; contractNumber: string; contractDate: string; service: string; defaultAmountMinor?: number | null; vatRatePercent?: number | null }
-export interface Contractor { id: string; details: Details; revision: number; warnings: Issue[] }
+export interface Contractor { id: string; details: Details; revision: number; warnings?: Issue[] | null }
 export interface Batch { id: string; name: string; source: string; createdAt: string; totals: { state: PaymentState; currency: string; count: number; amountMinor: string }[] }
 export interface Line { position: number; paymentId: string; contractorName: string; documentNumber: string; amountMinor: number; actNumber: string; actDate: string; state: PaymentState; failureCode?: string | null; replacedBy?: string | null; reissuable: boolean }
 export interface Order { name: string; sourceAccountId: string; documentDate: string; numberPrefix: string; items: { contractorId: string; amountMinor?: number; actNumber: string; actDate: string }[] }
-export interface PayoutReport { dryRun: boolean; batchId?: string | null; totalMinor: number; newRecipients: number; rows: { position: number; contractorName?: string | null; amountMinor?: number | null; issues: Issue[]; warnings: Issue[] }[] }
+export interface PayoutReport { dryRun: boolean; batchId?: string | null; totalMinor: number; newRecipients: number; rows: { position: number; contractorName?: string | null; amountMinor?: number | null; issues?: Issue[] | null; warnings?: Issue[] | null }[] }
 interface Step { items: { outcome: 'DONE' | 'SKIPPED' | 'FAILED'; code?: string | null }[]; nextAfterPosition?: number | null; interruptedBy?: string | null }
 interface SigningItem { id: string; request?: SigningRequest | null; code?: string | null }
 

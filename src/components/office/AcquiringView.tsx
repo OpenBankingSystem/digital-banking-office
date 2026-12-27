@@ -6,7 +6,7 @@ import type { CardPayment, Merchant, MerchantTerms, Period, Refund, Settlement }
 import { usePageBack } from '../../navigation';
 import { PagePanel } from '../PagePanel';
 import { Badge, BUTTON, CELL, Content, day, Field, Heading, INPUT, kyivDay, moment, money, Note, NUMBER, PRIMARY, Problem, Rows, Table, Tabs, toMinor, useAction, useLoad, type States } from './kit';
-import { SigningCard } from './SigningCard';
+import { isSigned, SigningCard } from './SigningCard';
 
 const MERCHANT: States = { DRAFT: ['Draft', 'Чернетка', 'muted'], READY: ['To sign', 'Підписується', 'wait'], SUBMITTED: ['The bank is deciding', 'Розглядає банк', 'move'], ACTIVE: ['Works', 'Працює', 'good'], SUSPENDED: ['Suspended by the bank', 'Призупинив банк', 'bad'], REJECTED: ['Rejected', 'Відхилено', 'bad'], CANCELLED: ['Cancelled', 'Скасовано', 'muted'], CLOSED: ['Closed', 'Закрито', 'muted'] };
 const PAYMENT: States = { CREATED: ['Not paid', 'Не оплачено', 'wait'], PAID: ['Paid', 'Оплачено', 'good'], DECLINED: ['Declined', 'Відхилено', 'bad'], EXPIRED: ['Expired', 'Строк минув', 'muted'], REVERSED: ['Cancelled', 'Скасовано', 'muted'] };
@@ -73,7 +73,7 @@ function ShopForm({ uk, accounts, shop, onSaved }: Common & { shop?: Merchant; o
 function Shop({ id, uk, accounts, onClose }: Common & { id: string; onClose: () => void }) {
   const loaded = useLoad(useCallback((signal: AbortSignal) => acquiring.merchant(id, signal), [id]), uk);
   const { busy, error, run } = useAction(uk);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(false); const [signed, setSigned] = useState(false);
   const step = (shop: Merchant, name: 'ready' | 'signing' | 'submit' | 'cancel') => void run(`${name}:${shop.revision}`, key => acquiring.merchantStep(shop, name, key), loaded.reload);
   return <PagePanel title={loaded.data?.terms.name ?? (uk ? 'Магазин' : 'Shop')} onBack={onClose} busy={!!busy}><Content of={loaded} uk={uk}>{shop => editing
     ? <ShopForm uk={uk} accounts={accounts} shop={shop} onSaved={() => { setEditing(false); loaded.reload(); }} />
@@ -85,9 +85,9 @@ function Shop({ id, uk, accounts, onClose }: Common & { id: string; onClose: () 
       {shop.state === 'DRAFT' && <div className="flex flex-wrap gap-2"><button className={PRIMARY} disabled={!!busy} onClick={() => step(shop, 'ready')}>{uk ? 'Перейти до підпису' : 'Go to signing'}</button>
         <button className={BUTTON} onClick={() => setEditing(true)}>{uk ? 'Змінити' : 'Edit'}</button><button className={BUTTON} disabled={!!busy} onClick={() => step(shop, 'cancel')}>{uk ? 'Скасувати заявку' : 'Cancel the application'}</button></div>}
       {shop.state === 'READY' && <section className="space-y-4"><h3 className="text-sm font-bold">{uk ? 'Підписання заявки' : 'Signing the application'}</h3>
-        {shop.signing ? <SigningCard key={shop.signing.requestId} requestId={shop.signing.requestId} uk={uk} onSigned={() => undefined} /> : <Note>{uk ? 'Відкрийте підпис: документ побачать усі, хто має підписати за матрицею.' : 'Open the signing: everybody who signs by the matrix will see the document.'}</Note>}
-        <div className="flex flex-wrap gap-2">{shop.signing ? <button className={PRIMARY} disabled={!!busy} onClick={() => step(shop, 'submit')}>{uk ? 'Надіслати в банк' : 'Send to the bank'}</button> : <button className={PRIMARY} disabled={!!busy} onClick={() => step(shop, 'signing')}>{uk ? 'Відкрити підпис' : 'Open the signing'}</button>}
-          {shop.signing && <button className={BUTTON} disabled={!!busy} onClick={() => step(shop, 'signing')}>{uk ? 'Поновити підпис' : 'Renew the signing'}</button>}
+        {shop.signing ? <SigningCard key={shop.signing.requestId} requestId={shop.signing.requestId} uk={uk} onSigned={request => setSigned(isSigned(request))} /> : <Note>{uk ? 'Відкрийте підпис: документ побачать усі, хто має підписати за матрицею.' : 'Open the signing: everybody who signs by the matrix will see the document.'}</Note>}
+        <div className="flex flex-wrap gap-2">{shop.signing ? <button className={PRIMARY} disabled={!!busy || !signed} onClick={() => step(shop, 'submit')}>{uk ? 'Надіслати в банк' : 'Send to the bank'}</button> : <button className={PRIMARY} disabled={!!busy} onClick={() => step(shop, 'signing')}>{uk ? 'Відкрити підпис' : 'Open the signing'}</button>}
+          {shop.signing && !signed && <button className={BUTTON} disabled={!!busy} onClick={() => step(shop, 'signing')}>{uk ? 'Поновити підпис' : 'Renew the signing'}</button>}
           <button className={BUTTON} disabled={!!busy} onClick={() => step(shop, 'cancel')}>{uk ? 'Скасувати заявку' : 'Cancel the application'}</button></div></section>}
       {shop.state === 'SUBMITTED' && <Note>{uk ? 'Банк розглядає заявку. Після схвалення тут з’явиться комісія.' : 'The bank is reviewing the application. The fee appears here after approval.'}</Note>}
       {['ACTIVE', 'SUSPENDED'].includes(shop.state) && shop.terms.channel === 'ONLINE' && <Connection shop={shop} uk={uk} onChanged={loaded.reload} />}
@@ -188,12 +188,12 @@ function Refunds({ uk }: { uk: boolean }) {
     <Content of={list} uk={uk} empty={!list.data?.refunds.length && (uk ? 'Повернень ще немає.' : 'No refunds yet.')}>{data => <RefundTable uk={uk} refunds={data.refunds} onOpen={setOpen} />}</Content><Pager uk={uk} tokens={tokens} next={list.data?.nextPageToken} onChange={setTokens} /></div>;
 }
 function RefundPage({ id, uk, onClose }: { id: string; uk: boolean; onClose: () => void }) {
-  const loaded = useLoad(useCallback((signal: AbortSignal) => acquiring.refund(id, signal), [id]), uk); const { busy, error, run } = useAction(uk);
+  const loaded = useLoad(useCallback((signal: AbortSignal) => acquiring.refund(id, signal), [id]), uk); const { busy, error, run } = useAction(uk); const [signed, setSigned] = useState(false);
   const step = (item: Refund, name: 'signing' | 'submit' | 'retry' | 'cancel') => void run(`${name}:${item.revision}`, key => acquiring.refundStep(item, name, key), loaded.reload);
   return <PagePanel title={uk ? 'Повернення на картку' : 'Card refund'} onBack={onClose} busy={!!busy}><Content of={loaded} uk={uk}>{item => <div className="space-y-6">
     <Rows items={[[uk ? 'Стан' : 'State', <Badge state={item.state} states={REFUND} uk={uk} />], [uk ? 'Сума' : 'Amount', money(item.amountMinor, item.currency, uk)], [uk ? 'Причина' : 'Reason', item.reason], [uk ? 'Створено' : 'Created', moment(item.createdAt, uk)], ...(item.failureCode ? [[uk ? 'Відповідь банку' : 'Answer of the bank', item.failureCode] as [string, string]] : [])]} /><Problem text={error} />
-    {item.state === 'READY' && <>{item.signing && <SigningCard key={item.signing.requestId} requestId={item.signing.requestId} uk={uk} onSigned={() => undefined} />}<div className="flex flex-wrap gap-2">
-      {item.signing && <button className={PRIMARY} disabled={!!busy} onClick={() => step(item, 'submit')}>{uk ? 'Надіслати в банк' : 'Send to the bank'}</button>}<button className={item.signing ? BUTTON : PRIMARY} disabled={!!busy} onClick={() => step(item, 'signing')}>{item.signing ? (uk ? 'Поновити підпис' : 'Renew the signing') : (uk ? 'Відкрити підпис' : 'Open the signing')}</button>
+    {item.state === 'READY' && <>{item.signing && <SigningCard key={item.signing.requestId} requestId={item.signing.requestId} uk={uk} onSigned={request => setSigned(isSigned(request))} />}<div className="flex flex-wrap gap-2">
+      {item.signing && <button className={PRIMARY} disabled={!!busy || !signed} onClick={() => step(item, 'submit')}>{uk ? 'Надіслати в банк' : 'Send to the bank'}</button>}{!signed && <button className={item.signing ? BUTTON : PRIMARY} disabled={!!busy} onClick={() => step(item, 'signing')}>{item.signing ? (uk ? 'Поновити підпис' : 'Renew the signing') : (uk ? 'Відкрити підпис' : 'Open the signing')}</button>}
       <button className={BUTTON} disabled={!!busy} onClick={() => step(item, 'cancel')}>{uk ? 'Скасувати' : 'Cancel'}</button></div></>}
     {item.retryable && <div className="space-y-3"><Note>{uk ? 'Банк не відповів, тож невідомо, чи повернено гроші. Повторне надсилання безпечне: двічі банк не поверне.' : 'The bank has not answered, so it is unknown whether the money was returned. Sending again is safe: the bank will not return it twice.'}</Note><button className={PRIMARY} disabled={!!busy} onClick={() => step(item, 'retry')}>{uk ? 'Надіслати ще раз' : 'Send again'}</button></div>}
   </div>}</Content></PagePanel>;
