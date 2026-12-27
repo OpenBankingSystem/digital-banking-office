@@ -122,7 +122,7 @@ export const Note = ({ children }: { children: ReactNode }) => <p className="rou
 export const Rows = ({ items }: { items: [string, ReactNode][] }) => <dl className="divide-y divide-slate-100">{items.map(([name, value]) =>
   <div key={name} className="grid gap-1 py-3 sm:grid-cols-[14rem_1fr] sm:gap-4"><dt className="text-xs text-slate-500">{name}</dt><dd className="min-w-0 break-words text-sm font-medium">{value ?? '—'}</dd></div>)}</dl>;
 export const Table = ({ head, children }: { head: (string | [string, 'right'])[]; children: ReactNode }) => <div className="overflow-x-auto rounded-2xl border border-slate-100">
-  <table className="w-full min-w-[640px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr>{head.map(cell => typeof cell === 'string'
+  <table className={`w-full text-left text-sm ${head.length > 3 ? 'min-w-[640px]' : ''}`}><thead className="bg-slate-50 text-xs text-slate-500"><tr>{head.map(cell => typeof cell === 'string'
     ? <th key={cell} className="px-4 py-3 font-semibold">{cell}</th> : <th key={cell[0]} className="px-4 py-3 text-right font-semibold">{cell[0]}</th>)}</tr></thead>
     <tbody className="divide-y divide-slate-100">{children}</tbody></table></div>;
 export const CELL = 'px-4 py-3 align-top';
@@ -139,5 +139,5 @@ export function Tabs<T extends string>({ items, value, onChange, label }: { item
     <button key={id} role="tab" aria-selected={value === id} onClick={() => onChange(id)}
       className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${value === id ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{name}</button>)}</div>;
 }
-export const Heading = ({ title, text, children }: { title: string; text?: string; children?: ReactNode }) => <div className="flex flex-wrap items-start justify-between gap-3">
-  <div className="min-w-0"><h2 className="text-xl font-bold text-slate-900">{title}</h2>{text && <p className="mt-1 max-w-2xl text-sm text-slate-500">{text}</p>}</div><div className="flex flex-wrap gap-2">{children}</div></div>;
+export const Heading = ({ title, text, children }: { title?: string; text?: string; children?: ReactNode }) => <div className="flex flex-wrap items-start justify-between gap-3">
+  <div className="min-w-0">{title && <h2 className="mb-1 text-xl font-bold text-slate-900">{title}</h2>}{text && <p className="max-w-2xl text-sm text-slate-500">{text}</p>}</div><div className="flex flex-wrap gap-2">{children}</div></div>;

@@ -22,7 +22,7 @@ export function PendingSignaturesView({ uk, companyId, onOpenCompany }: { uk: bo
     {signed && signed.resourceType !== 'PAYMENT' && <Note>{uk ? 'Підпис прийнято. Далі документ надсилає той, хто має на це право, у його розділі.' : 'The signature is accepted. The document is sent from its own section by a person allowed to do it.'}</Note>}
   </PagePanel>;
   return <div className="space-y-5">
-    <Heading title={uk ? 'На підпис' : 'To sign'} text={uk ? 'Документи всіх ваших компаній, які чекають саме на ваш підпис.' : 'Documents of all your companies that wait for your signature.'} />
+    <Heading text={uk ? 'Документи всіх ваших компаній, які чекають саме на ваш підпис.' : 'Documents of all your companies that wait for your signature.'} />
     <Content of={list} uk={uk} empty={list.data?.total === 0 && (uk ? 'Зараз нічого підписувати.' : 'There is nothing to sign now.')}>{data => <>{data.companies.map(company => <section key={company.companyId} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">{company.name}</h3>
         {company.companyId !== companyId && <button className={BUTTON} onClick={() => onOpenCompany(company.companyId)}>{uk ? 'Перейти до компанії' : 'Switch to the company'}</button>}</div>

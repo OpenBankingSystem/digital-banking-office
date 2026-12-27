@@ -109,6 +109,8 @@ input:focus, select:focus {
 .dark .border-zinc-150,
 .dark .border { border-color: #334155; }
 
+.dark .divide-slate-100 > :not(:last-child) { border-color: #334155; }
+
 /* Inputs / selects */
 .dark input,
 .dark select,
