@@ -2,8 +2,9 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-# euscp is a local tarball dependency referenced from package.json
-COPY public/lib/ public/lib/
+# The postinstall step unpacks the bank's IIT signing library when vendor/iit has one.
+COPY scripts/ scripts/
+COPY vendor/ vendor/
 RUN npm ci
 COPY . .
 RUN npm run build

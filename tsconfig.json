@@ -18,6 +18,10 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "euscp": [
+        "./node_modules/euscp/euscp.js",
+        "./src/signing/iit/missingLibrary.ts"
       ]
     },
     "allowImportingTsExtensions": true,

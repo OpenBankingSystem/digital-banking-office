@@ -20,6 +20,8 @@ export default defineConfig(({mode}) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+        // The IIT signing library belongs to its vendor and is optional: see vendor/iit/README.md.
+        ...(fs.existsSync(path.resolve(__dirname, 'node_modules/euscp')) ? {} : {euscp: path.resolve(__dirname, 'src/signing/iit/missingLibrary.ts')}),
       },
     },
     server: {

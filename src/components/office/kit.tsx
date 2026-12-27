@@ -52,6 +52,7 @@ export function errorText(error: unknown, uk: boolean): string {
     if (error.status === 409) return uk ? 'Дані вже змінилися. Оновіть сторінку й повторіть.' : 'The data have changed. Refresh and try again.';
     if (error.status === 400 || error.status === 422) return (uk ? 'Перевірте введені дані' : 'Check the entered data') + (errorCode(error) ? ` (${errorCode(error)}).` : '.');
   }
+  if (error instanceof Error && error.name === 'SigningLibraryMissing') return uk ? error.message : 'The IIT signing library is not installed. Contact the bank.';
   return uk ? 'Не вдалося виконати запит. Спробуйте ще раз.' : 'The request failed. Please try again.';
 }
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';

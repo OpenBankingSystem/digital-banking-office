@@ -14,6 +14,8 @@ import type { CertInfo, CloudKsp, SignResult as ProviderSignResult } from '../ty
 const sdk = (sdkModule as typeof sdkModule & { default?: typeof sdkModule }).default ?? sdkModule;
 const { EndUser, EndUserConstants, EndUserKeyMedia } = sdk;
 const { EndUserLibraryType, EndUserEventType } = EndUserConstants;
+/** False in a build without the vendor's library: see vendor/iit/README.md. */
+export const libraryInstalled = !('missing' in sdk);
 const env: Record<string, string | undefined> = import.meta.env ?? {};
 const baseUrl = env.BASE_URL ?? '/';
 const rawProxyUrl = (env.VITE_SIGN_PROXY_URL ?? '/sign-proxy/proxy').trim();

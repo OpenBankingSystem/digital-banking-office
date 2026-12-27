@@ -8,6 +8,7 @@ import {
   SignResult,
 } from '../types';
 import {
+  libraryInstalled,
   loadEuSign,
   readCertificateInfo,
   readCertificateInfoFromToken,
@@ -25,8 +26,7 @@ export class IITProvider implements SignatureProvider {
   private initialized = false;
 
   async isAvailable(): Promise<boolean> {
-    // The euscp library is bundled; treat the engine as available in the browser.
-    return typeof window !== 'undefined';
+    return libraryInstalled && typeof window !== 'undefined';
   }
 
   async init(): Promise<void> {

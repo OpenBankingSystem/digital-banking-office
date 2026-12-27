@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createOperationQueue,
+  libraryInstalled,
+  loadEuSign,
   payloadBytes,
   signatureAlgorithm,
   verifyDetachedSignature,
@@ -91,10 +93,14 @@ test('missing data, missing signature and empty SDK verification result are reje
   await assert.rejects(verifyDetachedSignature(verifier, new Uint8Array([1]), 'cms'), /Не отримано/);
 });
 
-test('certificate algorithms use the vendor runtime constants and unknown keys fail closed', () => {
+test('certificate algorithms use the vendor runtime constants and unknown keys fail closed', { skip: !libraryInstalled && 'the IIT library is not installed' }, () => {
   assert.equal(signatureAlgorithm(1), 1, 'DSTU-4145 → DSTU/GOST');
   assert.equal(signatureAlgorithm(2), 2, 'RSA → RSA/SHA');
   assert.equal(signatureAlgorithm(4), 3, 'ECDSA certificate type differs from signing algorithm');
   assert.throws(() => signatureAlgorithm(0), /Непідтримуваний/);
   assert.throws(() => signatureAlgorithm(3), /Непідтримуваний/);
+});
+
+test('a build without the vendor library refuses to sign and says why', { skip: libraryInstalled && 'the IIT library is installed' }, async () => {
+  await assert.rejects(loadEuSign(), { name: 'SigningLibraryMissing' });
 });

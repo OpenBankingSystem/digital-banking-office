@@ -4,5 +4,9 @@ dist/
 coverage/
 .DS_Store
 *.log
+# Third-party signing libraries are not ours to publish.
+/vendor/iit/*
+!/vendor/iit/README.md
+euscp-*.tgz
 .env*
 !.env.example
