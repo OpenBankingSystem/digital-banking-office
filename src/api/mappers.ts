@@ -84,6 +84,7 @@ const STATUS_MAP: Record<PaymentStatus, TransactionStatus> = {
   DRAFT: 'AwaitingSignature',
   READY: 'AwaitingSignature',
   AUTHORIZED: 'Signed',
+  UNDER_REVIEW: 'SentToBank',
   QUEUED: 'SentToBank',
   SENDING: 'SentToBank',
   IN_BANK: 'SentToBank',

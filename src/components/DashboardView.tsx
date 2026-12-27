@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, Building2, ChevronLeft, ChevronRight, CreditCard, FileText, Globe, LayoutDashboard, Lock, LogOut, MessageSquare, Moon, RefreshCw, Search, Send, Star, Sun, User, Wallet, } from 'lucide-react';
+import { Bell, Building2, ChevronLeft, ChevronRight, CreditCard, CalendarClock, ChartColumn, PenLine, PiggyBank, Store, Users, FileText, Globe, LayoutDashboard, Lock, LogOut, MessageSquare, Moon, RefreshCw, Search, Send, Star, Sun, User, Wallet, } from 'lucide-react';
 import { Language, BankAccount } from '../types';
 import { locales } from '../i18n';
 import { accountsApi, authApi, corpClientsApi, profileApi, mappers, ApiError } from '../api';
@@ -12,6 +12,12 @@ import { useOfficeNavigation } from '../navigation';
 import { PaymentsView } from './PaymentsView';
 import { SecureMessaging } from './SecureMessaging';
 import { StatementsView } from './StatementsView';
+import { AcquiringView } from './office/AcquiringView';
+import { BudgetView } from './office/BudgetView';
+import { DepositsView } from './office/DepositsView';
+import { PayoutsView } from './office/PayoutsView';
+import { StandingOrdersView } from './office/StandingOrdersView';
+import { PendingSignaturesView } from './office/PendingSignatures';
 interface DashboardViewProps {
   currentLanguage: Language;
   onSetLanguage: (lang: Language) => void;
@@ -195,6 +201,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ currentLanguage, o
     { id: 'dashboard', label: uk ? 'Головна' : 'Dashboard', icon: LayoutDashboard, available: true },
     { id: 'accounts', label: uk ? 'Рахунки' : 'Accounts', icon: CreditCard, available: true },
     { id: 'payments', label: uk ? 'Платежі' : 'Payments', icon: Send, available: true },
+    { id: 'signatures', label: uk ? 'На підпис' : 'To sign', icon: PenLine, available: true },
+    { id: 'recurring', label: uk ? 'Регулярні платежі' : 'Standing orders', icon: CalendarClock, available: true },
+    { id: 'payouts', label: uk ? 'Виплати ФОП' : 'Contractor payouts', icon: Users, available: true },
+    { id: 'deposits', label: uk ? 'Депозити' : 'Deposits', icon: PiggyBank, available: true },
+    { id: 'budget', label: uk ? 'Бюджет' : 'Budget', icon: ChartColumn, available: true },
+    { id: 'acquiring', label: uk ? 'Еквайринг' : 'Card payments', icon: Store, available: true },
     { id: 'tickets', label: uk ? 'Тікети та підтримка' : 'Tickets & support', icon: MessageSquare, available: true },
     { id: 'statements', label: uk ? 'Виписки' : 'Statements', icon: FileText, available: true },
     { id: 'currency', label: uk ? 'Валютні операції' : 'Currency exchange', icon: Globe, available: false },
@@ -357,11 +369,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ currentLanguage, o
             <button onClick={() => setActiveMenuTab('payments')} className={`${panelClass} text-left flex gap-4 items-center hover:border-blue-300`}><Send className="w-6 h-6 text-blue-600" /><span><span className="block font-bold text-sm">{uk ? 'Платежі компанії' : 'Company payments'}</span><span className={`block text-xs mt-1 ${mutedClass}`}>{uk ? 'Створення, перевірка та статуси платежів' : 'Create, validate and track payments'}</span></span></button>
             <button onClick={() => setActiveMenuTab('tickets')} className={`${panelClass} text-left flex gap-4 items-center hover:border-blue-300`}><MessageSquare className="w-6 h-6 text-blue-600" /><span><span className="block font-bold text-sm">{uk ? 'Звернення до банку' : 'Contact the bank'}</span><span className={`block text-xs mt-1 ${mutedClass}`}>{uk ? 'Ваші тікети, відповіді та вкладення' : 'Your tickets, replies and attachments'}</span></span></button>
           </div>
-        </> : activeMenuTab === 'accounts' ? accountTable : ['payments', 'tickets', 'statements'].includes(activeMenuTab) ? (
+        </> : activeMenuTab === 'accounts' ? accountTable : ['payments', 'signatures', 'recurring', 'payouts', 'deposits', 'budget', 'acquiring', 'tickets', 'statements'].includes(activeMenuTab) ? (
           contextLoading || profilesLoading || contextError || !activeProfile
             ? dataState(contextLoading || profilesLoading, contextError, uk ? 'Оберіть компанію.' : 'Select a company.')
             : <section className="rounded-3xl bg-white p-4 md:p-6 text-slate-800 border border-slate-100">{activeMenuTab === 'payments'
               ? <PaymentsView key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} currentAccountsList={accounts} />
+              : activeMenuTab === 'signatures' ? <PendingSignaturesView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} companyId={activeProfile.legalEntityReference} onOpenCompany={companyId => {
+                const profile = profiles.find(item => item.legalEntityReference === companyId); if (profile) setSelectedProfileReference(profile.profileReference); }} />
+              : activeMenuTab === 'recurring' ? <StandingOrdersView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
+              : activeMenuTab === 'payouts' ? <PayoutsView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
+              : activeMenuTab === 'deposits' ? <DepositsView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
+              : activeMenuTab === 'budget' ? <BudgetView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
+              : activeMenuTab === 'acquiring' ? <AcquiringView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
               : activeMenuTab === 'statements' ? accountsError || !accounts.length ? dataState(false, accountsError, uk ? 'Для цієї компанії немає доступних рахунків.' : 'No accounts are available for this company.')
                 : <StatementsView key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} currentAccountsList={accounts} />
               : <SecureMessaging key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} />}</section>

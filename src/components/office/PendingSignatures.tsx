@@ -1,0 +1,35 @@
+import { useCallback, useState } from 'react';
+import * as esign from '../../api/esign';
+import { usePageBack } from '../../navigation';
+import { PagePanel } from '../PagePanel';
+import { BUTTON, CELL, Content, Heading, moment, Note, PRIMARY, Problem, Table, useAction, useLoad } from './kit';
+import { SigningCard } from './SigningCard';
+
+export const DOCUMENTS: Record<string, [string, string]> = {
+  PAYMENT: ['Payment', 'Платіж'], STANDING_ORDER: ['Standing order', 'Регулярний платіж'], DEPOSIT: ['Deposit instruction', 'Доручення щодо депозиту'],
+  ACQUIRING_MERCHANT: ['Card acceptance application', 'Заявка на еквайринг'], ACQUIRING_REFUND: ['Card refund', 'Повернення на картку'], DOCUMENT: ['Document', 'Документ'],
+};
+export function PendingSignaturesView({ uk, companyId, onOpenCompany }: { uk: boolean; companyId?: string; onOpenCompany: (companyId: string) => void }) {
+  const list = useLoad(useCallback((signal: AbortSignal) => esign.pending(signal), []), uk);
+  const [open, setOpen] = useState<esign.PendingRequest | null>(null); const [signed, setSigned] = useState<esign.SigningRequest | null>(null);
+  const { busy, error, run } = useAction(uk);
+  const close = () => { setOpen(null); setSigned(null); list.reload(); };
+  usePageBack(!!open, close);
+  if (open) return <PagePanel title={DOCUMENTS[open.resourceType]?.[uk ? 1 : 0] ?? open.resourceType} onBack={close} backLabel={uk ? 'До списку' : 'To the list'}>
+    <SigningCard requestId={open.id} uk={uk} codeRequired={open.codeRequired} onSigned={setSigned} />
+    {signed && ['VERIFIED', 'TEST_VERIFIED'].includes(signed.state) && signed.resourceType === 'PAYMENT' && <div className="space-y-3">
+      <Problem text={error} /><button className={PRIMARY} disabled={!!busy} onClick={() => void run('authorize', () => esign.authorizePayment(signed.id), close)}>{uk ? 'Підтвердити платіж' : 'Authorize the payment'}</button></div>}
+    {signed && signed.resourceType !== 'PAYMENT' && <Note>{uk ? 'Підпис прийнято. Далі документ надсилає той, хто має на це право, у його розділі.' : 'The signature is accepted. The document is sent from its own section by a person allowed to do it.'}</Note>}
+  </PagePanel>;
+  return <div className="space-y-5">
+    <Heading title={uk ? 'На підпис' : 'To sign'} text={uk ? 'Документи всіх ваших компаній, які чекають саме на ваш підпис.' : 'Documents of all your companies that wait for your signature.'} />
+    <Content of={list} uk={uk} empty={list.data?.total === 0 && (uk ? 'Зараз нічого підписувати.' : 'There is nothing to sign now.')}>{data => <>{data.companies.map(company => <section key={company.companyId} className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">{company.name}</h3>
+        {company.companyId !== companyId && <button className={BUTTON} onClick={() => onOpenCompany(company.companyId)}>{uk ? 'Перейти до компанії' : 'Switch to the company'}</button>}</div>
+      <Table head={[uk ? 'Документ' : 'Document', uk ? 'Підписати до' : 'Sign before', ['', 'right']]}>{company.requests.map(request => <tr key={request.id}>
+        <td className={CELL}>{DOCUMENTS[request.resourceType]?.[uk ? 1 : 0] ?? request.resourceType}{!request.available && <span className="block text-xs text-slate-500">{uk ? 'Спершу підписує інша група' : 'Another group signs first'}</span>}</td>
+        <td className={CELL}>{moment(request.expiresAt, uk)}</td>
+        <td className={`${CELL} text-right`}><button className={PRIMARY} disabled={!request.available || company.companyId !== companyId} onClick={() => setOpen(request)}>{uk ? 'Відкрити' : 'Open'}</button></td></tr>)}</Table>
+    </section>)}{data.truncated && <Note>{uk ? 'Показано лише перші документи. Решта з’явиться після підписання.' : 'Only the first documents are shown. The rest appear after signing.'}</Note>}</>}</Content>
+  </div>;
+}

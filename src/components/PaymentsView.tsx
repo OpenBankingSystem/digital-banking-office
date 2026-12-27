@@ -9,6 +9,8 @@ import { createSwift, CreateSwiftPaymentBody } from '../api/swiftPayments';
 import { PagePanel } from './PagePanel';
 import { SwiftTracker } from './SwiftTracker';
 import { usePageBack } from '../navigation';
+import { authorizePayment, createPaymentRequest, type SigningRequest } from '../api/esign';
+import { SigningCard } from './office/SigningCard';
 import type { Correspondent, DomesticDetails, ForeignTrade, PaymentHistory, PaymentKind, PaymentSnapshot, PaymentState, PaymentValidation, ValidationIssue } from '../api/payments';
 
 interface PaymentsViewProps {
@@ -21,6 +23,7 @@ const STATES: Record<PaymentState, [string, string, string]> = {
   DRAFT: ['Draft', 'Чернетка', 'bg-slate-100 text-slate-600'],
   READY: ['Awaiting authorization', 'Очікує підписання', 'bg-amber-50 text-amber-700'],
   AUTHORIZED: ['Authorized', 'Підписано', 'bg-blue-50 text-blue-700'],
+  UNDER_REVIEW: ['Checked by the bank', 'Перевіряє банк', 'bg-amber-50 text-amber-700'],
   QUEUED: ['Queued', 'У черзі', 'bg-indigo-50 text-indigo-700'],
   SENDING: ['Sending', 'Надсилається', 'bg-indigo-50 text-indigo-700'],
   IN_BANK: ['In bank', 'У банку', 'bg-indigo-50 text-indigo-700'],
@@ -92,6 +95,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ currentLanguage, cur
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<PaymentSnapshot | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
+  const [signing, setSigning] = useState<{ payment: PaymentSnapshot; request: SigningRequest } | null>(null);
   const loadController = useRef<AbortController | null>(null);
   const lifetime = useRef(new AbortController());
   const requestKeys = useRef(new Map<string, string>());
@@ -118,10 +122,11 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ currentLanguage, cur
   const closePage = () => {
     setCreating(false);
     setDetail(null);
+    setSigning(null);
     onChanged?.();
     void reload();
   };
-  usePageBack(creating || !!detail, closePage);
+  usePageBack(creating || !!detail || !!signing, closePage);
 
   const act = async (payment: PaymentSnapshot, action: 'ready' | 'submit' | 'cancel') => {
     if (busy) return;
@@ -146,13 +151,35 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ currentLanguage, cur
       if (!signal.aborted) setError(errorText(e, uk));
     } finally { if (!signal.aborted) setBusy(null); }
   };
+  const openSigning = async (payment: PaymentSnapshot) => {
+    if (busy) return;
+    const key = `${payment.id}:${payment.revision}:sign`;
+    if (!requestKeys.current.has(key)) requestKeys.current.set(key, paymentsApi.newPaymentRequestKey());
+    setBusy(payment.id); setError('');
+    try { const request = await createPaymentRequest(payment.id, requestKeys.current.get(key)!); if (!lifetime.current.signal.aborted) setSigning({ payment, request }); }
+    catch (e) { if (!isAbort(e) && !lifetime.current.signal.aborted) setError(errorText(e, uk)); }
+    finally { if (!lifetime.current.signal.aborted) setBusy(null); }
+  };
+  const authorize = async () => {
+    if (!signing || busy) return;
+    setBusy(signing.payment.id); setError('');
+    try { await authorizePayment(signing.request.id); if (!lifetime.current.signal.aborted) closePage(); }
+    catch (e) { if (!isAbort(e) && !lifetime.current.signal.aborted) setError(errorText(e, uk)); }
+    finally { if (!lifetime.current.signal.aborted) setBusy(null); }
+  };
   const actions = (p: PaymentSnapshot) => <div className="flex flex-wrap justify-end gap-1.5">
     {p.state === 'DRAFT' && <button className={BTN} disabled={!!busy} onClick={() => { setEditing(p); setCreating(true); }}><PenLine className="h-3.5 w-3.5" />{uk ? 'Змінити' : 'Edit'}</button>}
     {p.state === 'DRAFT' && <button className={PRIMARY} disabled={!!busy} onClick={() => void act(p, 'ready')}><CheckCircle2 className="h-3.5 w-3.5" />{uk ? 'На підпис' : 'Prepare'}</button>}
+    {p.state === 'READY' && <button className={PRIMARY} disabled={!!busy} onClick={() => void openSigning(p)}><PenLine className="h-3.5 w-3.5" />{uk ? 'Підписати' : 'Sign'}</button>}
     {p.state === 'AUTHORIZED' && <button className={PRIMARY} disabled={!!busy} onClick={() => void act(p, 'submit')}><Send className="h-3.5 w-3.5" />{uk ? 'Надіслати' : 'Send'}</button>}
     {['DRAFT', 'READY', 'AUTHORIZED'].includes(p.state) && <button className={BTN} disabled={!!busy} onClick={() => void act(p, 'cancel')}><Ban className="h-3.5 w-3.5" />{uk ? 'Скасувати' : 'Cancel'}</button>}
     {busy === p.id && <Loader2 className="h-4 w-4 animate-spin text-blue-500" />}
   </div>;
+  if (signing) return <PagePanel title={uk ? 'Підписання платежу' : 'Signing the payment'} onBack={closePage} busy={!!busy}>
+    <SigningCard requestId={signing.request.id} uk={uk} onSigned={request => setSigning({ payment: signing.payment, request })} />
+    {error && <ErrorNotice text={error} />}
+    {['VERIFIED', 'TEST_VERIFIED'].includes(signing.request.state) && <button className={PRIMARY} disabled={!!busy} onClick={() => void authorize()}><CheckCircle2 className="h-3.5 w-3.5" />{uk ? 'Підтвердити платіж' : 'Authorize the payment'}</button>}
+  </PagePanel>;
   if (creating) return <CreatePaymentPage language={currentLanguage} accounts={currentAccountsList} initialPayment={editing}
     onClose={closePage} onCreated={closePage} />;
   if (detail) return <PaymentDetailsPage id={detail} language={currentLanguage} accounts={currentAccountsList} onClose={closePage} />;

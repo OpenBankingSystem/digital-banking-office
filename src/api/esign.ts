@@ -79,15 +79,15 @@ export function getRequest(id: string): Promise<SigningRequest> {
   return api.get(`${root}/requests/${resource(id)}`);
 }
 
-export function uploadSignature(id: string, keyId: string, signatureBase64: string, key: string): Promise<SigningRequest> {
-  return api.post(`${root}/requests/${resource(id)}/signatures`, { keyId, signatureBase64 }, idempotency(key));
+export function uploadSignature(id: string, keyId: string, signatureBase64: string, key: string, code?: string): Promise<SigningRequest> {
+  return api.post(`${root}/requests/${resource(id)}/signatures`, { keyId, signatureBase64, ...(code ? { code } : {}) }, idempotency(key));
 }
 
 /** Explicit test action: no crypto provider, certificate, private key or CMS is used. */
-export async function testSignRequest(id: string, key: string): Promise<SigningRequest> {
+export async function testSignRequest(id: string, key: string, code?: string): Promise<SigningRequest> {
   const supported = await capabilities();
   if (supported.testSigning !== true) throw new Error('TEST_SIGNING_DISABLED');
-  return api.post(`${root}/requests/${resource(id)}/test-signature`, undefined, idempotency(key));
+  return api.post(`${root}/requests/${resource(id)}/test-signature`, code ? { code } : undefined, idempotency(key));
 }
 
 export function authorizePayment(id: string): Promise<SigningRequest> {
@@ -120,4 +120,12 @@ export async function signRequest(id: string, keyId: string, provider: Signature
 /** Separate user action after authorization. Uses the payment's current revision. */
 export function submitPayment<T>(paymentId: string, expectedRevision: number, key: string): Promise<T> {
   return api.post(`/api/v1/payments/${resource(paymentId)}/submit`, { expectedRevision }, idempotency(key));
+}
+
+export interface PendingRequest { id: string; resourceType: string; resourceId: string; expiresAt: string; available: boolean; codeRequired: boolean }
+export interface PendingSignatures { total: number; truncated: boolean; companies: { companyId: string; name: string; requests: PendingRequest[] }[] }
+/** What waits for this person's signature in every company they belong to. */
+export function pending(signal?: AbortSignal): Promise<PendingSignatures> { return api.get(`${root}/pending`, { signal }); }
+export function createStandingOrderRequest(id: string, key: string): Promise<SigningRequest> {
+  return api.post(`${root}/standing-orders/${resource(id)}/requests`, undefined, idempotency(key));
 }

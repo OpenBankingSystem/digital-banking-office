@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const SECTIONS = new Set(['dashboard', 'accounts', 'payments', 'tickets', 'statements', 'currency', 'company', 'access', 'profile', 'notifications']);
+const SECTIONS = new Set(['dashboard', 'accounts', 'payments', 'signatures', 'acquiring', 'deposits', 'budget', 'recurring', 'payouts', 'tickets', 'statements', 'currency', 'company', 'access', 'profile', 'notifications']);
 const PANEL_STATE = 'dboPagePanel';
 
 export function readOfficePath(): string[] {
