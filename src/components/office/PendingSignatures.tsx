@@ -8,7 +8,7 @@ import { SigningCard } from './SigningCard';
 
 export const DOCUMENTS: Record<string, [string, string]> = {
   PAYMENT: ['Payment', 'Платіж'], STANDING_ORDER: ['Standing order', 'Регулярний платіж'], DEPOSIT: ['Deposit instruction', 'Доручення щодо депозиту'],
-  ACQUIRING_MERCHANT: ['Card acceptance application', 'Заявка на еквайринг'], ACQUIRING_REFUND: ['Card refund', 'Повернення на картку'], DOCUMENT: ['Document', 'Документ'],
+  ACQUIRING_MERCHANT: ['Card acceptance application', 'Заявка на еквайринг'], ACQUIRING_REFUND: ['Card refund', 'Повернення на картку'], SIGNATURE_MATRIX: ['Change of the signature rules', 'Зміна правил підписання'], DOCUMENT: ['Document', 'Документ'],
 };
 export function PendingSignaturesView({ uk, profiles, onOpenProfile }: { uk: boolean; profiles: CorporateProfile[]; onOpenProfile: (profileReference: string) => void }) {
   const list = useLoad(useCallback((signal: AbortSignal) => esign.pending(signal), []), uk);
@@ -22,7 +22,8 @@ export function PendingSignaturesView({ uk, profiles, onOpenProfile }: { uk: boo
     <SigningCard requestId={open.id} uk={uk} codeRequired={open.codeRequired} onSigned={setSigned} />
     {signed && ['VERIFIED', 'TEST_VERIFIED'].includes(signed.state) && signed.resourceType === 'PAYMENT' && <div className="space-y-3">
       <Problem text={error} /><button className={PRIMARY} disabled={!!busy} onClick={() => void run('authorize', () => esign.authorizePayment(signed.id), close)}>{uk ? 'Підтвердити платіж' : 'Authorize the payment'}</button></div>}
-    {signed && signed.resourceType !== 'PAYMENT' && <Note>{uk ? 'Підпис прийнято. Далі документ надсилає той, хто має на це право, у його розділі.' : 'The signature is accepted. The document is sent from its own section by a person allowed to do it.'}</Note>}
+    {signed && signed.resourceType === 'SIGNATURE_MATRIX' && <Note>{uk ? 'Підпис прийнято. Нові правила почнуть діяти, щойно підпишуть усі групи за чинними правилами.' : 'The signature is accepted. The new rules start once every group has signed under the current ones.'}</Note>}
+    {signed && signed.resourceType !== 'PAYMENT' && signed.resourceType !== 'SIGNATURE_MATRIX' && <Note>{uk ? 'Підпис прийнято. Далі документ надсилає той, хто має на це право, у його розділі.' : 'The signature is accepted. The document is sent from its own section by a person allowed to do it.'}</Note>}
   </PagePanel>;
   return <div className="space-y-5">
     <Heading text={uk ? 'Документи всіх ваших компаній, які чекають саме на ваш підпис.' : 'Documents of all your companies that wait for your signature.'} />

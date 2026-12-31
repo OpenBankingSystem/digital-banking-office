@@ -1,0 +1,11 @@
+# node_modules of the builder must not replace the packages that npm ci installs from the lock file.
+node_modules
+dist
+.git
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+coverage
+.DS_Store

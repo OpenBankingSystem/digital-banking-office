@@ -14,7 +14,7 @@ export interface Deposit {
 }
 export type Kind = 'OPEN' | 'REPLENISH' | 'WITHDRAW' | 'CLOSE' | 'RENEWAL';
 export interface Terms { kind: Kind; documentNumber: string; documentDate: string; depositId?: string; productCode?: string; productVersion?: number; termDays?: number; amountMinor?: number; fundingAccountId?: string; returnAccountId?: string; interestAccountId?: string; autoRenewal?: boolean }
-export type InstructionState = 'DRAFT' | 'READY' | 'AUTHORIZED' | 'QUEUED' | 'SENDING' | 'IN_BANK' | 'EXECUTED' | 'REJECTED' | 'FAILED' | 'CANCELLED';
+export type InstructionState = 'DRAFT' | 'READY' | 'AUTHORIZED' | 'QUEUED' | 'SENDING' | 'OUTCOME_UNKNOWN' | 'IN_BANK' | 'EXECUTED' | 'REJECTED' | 'FAILED' | 'CANCELLED';
 export interface Instruction { id: string; state: InstructionState; revision: number; terms: Terms; agreed?: { productName?: string | null; currency: string; annualRate?: number | null; agreementNumber?: string | null }; forecast?: Forecast; signing?: Signing; failureCode?: string; retryable: boolean; createdAt: string }
 
 export const products = (signal?: AbortSignal) => api.get<Product[]>(`${root}/products`, { signal });

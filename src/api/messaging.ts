@@ -50,6 +50,8 @@ export interface TicketAttachmentView {
   contentType: string;
   sizeBytes: number;
   createdAt: string;
+  /** Absent in services from before antivirus checks. */
+  status?: 'AVAILABLE' | 'CHECKING' | 'BLOCKED';
 }
 
 export interface TicketTopicView {

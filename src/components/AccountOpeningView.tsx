@@ -141,6 +141,8 @@ export function AccountOpeningView({ onExit }: { onExit: () => void }) {
     if (cause instanceof AccountOpeningError) {
       if (cause.status === 401) return 'Сесія заявки завершилась. Підтвердьте телефон ще раз, щоб продовжити.';
       if (cause.status === 409) return 'Стан заявки змінився. Оновлено останню версію; перевірте дані перед продовженням.';
+      if (cause.code === 'SMS_TOTAL_LIMITED') return 'Зараз ми не можемо надіслати SMS-код. Спробуйте пізніше або зверніться до банку.';
+      if (cause.code === 'SMS_SENDER_LIMITED') return 'З вашої мережі вже надіслано забагато SMS-кодів. Спробуйте пізніше або з іншої мережі.';
       if (cause.status === 429) return 'Забагато спроб. Зачекайте перед повторним запитом.';
       if (['INVALID_OTP', 'OTP_INVALID', 'OTP_REJECTED'].includes(cause.code)) return 'Невірний або прострочений SMS-код. Перевірте код або запросіть новий.';
       const validation: Record<string, string> = {

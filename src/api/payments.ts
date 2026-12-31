@@ -3,9 +3,9 @@ import { api, ApiError } from './client';
 
 export type PaymentKind = 'DOMESTIC' | 'SWIFT' | 'INTERNAL' | 'INSTANT' | 'DOMESTIC_FX';
 export type PaymentState = 'DRAFT' | 'READY' | 'AUTHORIZED' | 'QUEUED' | 'SENDING' | 'IN_BANK'
-  | 'EXECUTED' | 'REJECTED' | 'FAILED' | 'CANCELLED' | 'UNDER_REVIEW';
+  | 'EXECUTED' | 'REJECTED' | 'FAILED' | 'CANCELLED' | 'UNDER_REVIEW' | 'OUTCOME_UNKNOWN';
 export type PaymentStatus = PaymentState;
-const PAYMENT_STATES: readonly string[] = ['DRAFT', 'READY', 'AUTHORIZED', 'QUEUED', 'SENDING', 'IN_BANK', 'EXECUTED', 'REJECTED', 'FAILED', 'CANCELLED', 'UNDER_REVIEW'];
+const PAYMENT_STATES: readonly string[] = ['DRAFT', 'READY', 'AUTHORIZED', 'QUEUED', 'SENDING', 'IN_BANK', 'EXECUTED', 'REJECTED', 'FAILED', 'CANCELLED', 'UNDER_REVIEW', 'OUTCOME_UNKNOWN'];
 const PAYMENT_KINDS: readonly string[] = ['DOMESTIC', 'SWIFT', 'INTERNAL', 'INSTANT', 'DOMESTIC_FX'];
 
 export interface PaymentParty {

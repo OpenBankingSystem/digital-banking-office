@@ -88,6 +88,7 @@ const STATUS_MAP: Record<PaymentStatus, TransactionStatus> = {
   QUEUED: 'SentToBank',
   SENDING: 'SentToBank',
   IN_BANK: 'SentToBank',
+  OUTCOME_UNKNOWN: 'SentToBank',
   EXECUTED: 'Processed',
   FAILED: 'Rejected',
   REJECTED: 'Rejected',

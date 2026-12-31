@@ -27,6 +27,7 @@ const STATES: Record<PaymentState, [string, string, string]> = {
   QUEUED: ['Queued', 'У черзі', 'bg-indigo-50 text-indigo-700'],
   SENDING: ['Sending', 'Надсилається', 'bg-indigo-50 text-indigo-700'],
   IN_BANK: ['In bank', 'У банку', 'bg-indigo-50 text-indigo-700'],
+  OUTCOME_UNKNOWN: ['Being confirmed with the bank. Do not pay again', 'Уточнюється в банку. Не платіть повторно', 'bg-amber-50 text-amber-700'],
   EXECUTED: ['Executed', 'Виконано', 'bg-emerald-50 text-emerald-700'],
   REJECTED: ['Rejected', 'Відхилено', 'bg-red-50 text-red-600'],
   FAILED: ['Failed', 'Помилка', 'bg-red-50 text-red-600'],

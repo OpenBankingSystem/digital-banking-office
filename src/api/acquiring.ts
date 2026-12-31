@@ -19,7 +19,7 @@ export interface CardPayment {
   id: string; merchantId: string; channel: Channel; orderId?: string; terminalId?: string; state: PaymentState; amountMinor: number; currency: string; refundedMinor: number; description?: string;
   card?: { maskedNumber: string; scheme: string; rrn?: string | null; threeDSecure?: { version: string; status: string } | null }; declineCode?: string; createdAt: string; paidAt?: string;
 }
-export type RefundState = 'READY' | 'QUEUED' | 'SENDING' | 'IN_BANK' | 'EXECUTED' | 'REJECTED' | 'FAILED' | 'CANCELLED';
+export type RefundState = 'READY' | 'QUEUED' | 'SENDING' | 'OUTCOME_UNKNOWN' | 'IN_BANK' | 'EXECUTED' | 'REJECTED' | 'FAILED' | 'CANCELLED';
 export interface Refund { id: string; paymentId: string; amountMinor: number; currency: string; reason?: string; state: RefundState; revision: number; signing?: Signing; failureCode?: string; retryable: boolean; createdAt: string }
 export type Credit = 'NOTHING_DUE' | 'EXPECTED' | 'OVERDUE' | 'CREDITED' | 'MISMATCH';
 export interface Settlement {

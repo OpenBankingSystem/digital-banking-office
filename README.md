@@ -67,12 +67,14 @@ Transport tests перевіряють OBS DTO, cookies/CSRF, розмежува
 
 - Інтерфейс доступний лише через HTTPS ingress перед nginx.
 - `/api/` і точний `/ws` nginx проксує на `https://obs-api-gateway:8088`. Gateway запускається з профілем `tls`, а його сертифікат має містити DNS-ім'я `obs-api-gateway`. CA для перевірки цього сертифіката змонтуйте в `/etc/nginx/tls/obs-ca.crt`; без цього файлу nginx не стартує.
+- Контейнер працює від непривілейованого користувача (UID 101) і слухає порт **8080**, а не 80. Файл CA має бути доступний цьому користувачу для читання.
+- `/sign-proxy/proxy` пропускає лише адреси надавачів із `public/data/CAs.json` та `VITE_IIT_KSP_URL`/`VITE_DIIA_KSP_URL`, відомі під час збірки; решта отримує 403. Список створює `scripts/sign-proxy-hosts.mjs`. Сам `sign-proxy` не повинен переходити за перенаправленнями: nginx перевіряє лише першу адресу.
 - nginx передає gateway незмінений `Host` браузера. Інакше gateway вважає запити міжсайтовими і всі `POST`/`PUT`/`PATCH`/`DELETE` отримують 403 від CORS.
 - Якщо інтерфейс працює на іншому origin, ніж API, задайте `GATEWAY_ALLOWED_ORIGINS` і розширте `connect-src` у CSP.
 - Для realtime додайте публічний origin у `REALTIME_ALLOWED_ORIGINS`.
 - `client_max_body_size 12m` відповідає `GATEWAY_MAX_REQUEST_SIZE`. Вкладення тікетів — до 10 МБ на файл.
 - Документ інтерфейсу віддається з CSP, `frame-ancestors 'none'`, `X-Frame-Options`, `Referrer-Policy` та HSTS. CSP дозволяє лише власний origin і Google Fonts.
-- Gateway не довіряє `X-Forwarded-*`. Адресою клієнта для аудиту й rate limits стає nginx, доки gateway не підтримує довірений proxy.
+- nginx додає адресу клієнта до `X-Forwarded-For`. **Задайте gateway `GATEWAY_TRUSTED_PROXY_CIDRS` з адресою цього nginx.** Інакше всі клієнти мають одну адресу: спільний ліміт запитів, через який вони блокують одне одного, і хибну адресу в аудиті. Якщо перед nginx стоїть HTTPS ingress, додайте і його адресу, а сам ingress має дописувати адресу клієнта до цього заголовка.
 - Vite dev-проксі зі справжнім `obs-api-gateway` замість `scripts/gateway.py` потребує `GATEWAY_ALLOWED_ORIGINS=https://localhost:3000`, бо змінює `Host`.
 
 ## Відкриття рахунку компанії онлайн

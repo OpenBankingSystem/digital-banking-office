@@ -37,6 +37,7 @@ const CODES: Record<string, [string, string]> = {
   INVALID_MCC: ['The activity code has four digits.', 'Код діяльності складається з чотирьох цифр.'],
   EXPORT_TOO_LARGE: ['Too many payments for one file. Choose a shorter period.', 'Забагато оплат для одного файлу. Оберіть коротший період.'],
   PRODUCT_CHANGED: ['The bank has changed the terms. Prepare the instruction again.', 'Банк змінив умови. Підготуйте доручення знову.'],
+  RATE_LIMITED: ['Too many requests. Wait a minute and try again.', 'Забагато запитів. Зачекайте хвилину й повторіть.'],
   PLAN_CHANGED: ['The plan has changed. Refresh and try again.', 'План уже змінився. Оновіть дані й повторіть.'],
 };
 export const errorCode = (error: unknown) => error instanceof ApiError ? String((error.body as { code?: string } | null)?.code ?? '') : '';
