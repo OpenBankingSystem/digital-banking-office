@@ -11,6 +11,10 @@ import { SwiftTracker } from './SwiftTracker';
 import { usePageBack } from '../navigation';
 import { authorizePayment, createPaymentRequest, type SigningRequest } from '../api/esign';
 import { SigningCard } from './office/SigningCard';
+import { RecipientForm, RecipientList, RecipientPage, RecipientPicker, RequisitesChanged } from './office/Recipients';
+import { BatchPage, ImportForm, ImportList } from './office/PaymentImport';
+import { Tabs } from './office/kit';
+import { swiftAddress, type Recipient } from '../api/beneficiaries';
 import type { Correspondent, DomesticDetails, ForeignTrade, PaymentHistory, PaymentKind, PaymentSnapshot, PaymentState, PaymentValidation, ValidationIssue } from '../api/payments';
 
 interface PaymentsViewProps {
@@ -96,6 +100,11 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ currentLanguage, cur
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<PaymentSnapshot | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
+  const [tab, setTab] = useState<'payments' | 'imports' | 'recipients'>('payments');
+  const [batch, setBatch] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState<string | null>(null);
+  const [payee, setPayee] = useState<Recipient | null>(null);
+  const [recipientNotice, setRecipientNotice] = useState('');
   const [signing, setSigning] = useState<{ payment: PaymentSnapshot; request: SigningRequest } | null>(null);
   const loadController = useRef<AbortController | null>(null);
   const lifetime = useRef(new AbortController());
@@ -122,12 +131,17 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ currentLanguage, cur
   useEffect(() => { void reload(); return () => loadController.current?.abort(); }, [reload]);
   const closePage = () => {
     setCreating(false);
+    setPayee(null);
+    setRecipient(null);
+    setBatch(null);
     setDetail(null);
     setSigning(null);
     onChanged?.();
     void reload();
   };
-  usePageBack(creating || !!detail || !!signing, closePage);
+  // One entry for every page: going from a payee straight to a payment must not step back.
+  usePageBack(creating || !!detail || !!signing || !!recipient || !!batch, closePage);
+  const pay = (item: Recipient) => { setRecipientNotice(''); setRecipient(null); setEditing(null); setPayee(item); setCreating(true); };
 
   const act = async (payment: PaymentSnapshot, action: 'ready' | 'submit' | 'cancel') => {
     if (busy) return;
@@ -181,10 +195,18 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ currentLanguage, cur
     {error && <ErrorNotice text={error} />}
     {['VERIFIED', 'TEST_VERIFIED'].includes(signing.request.state) && <button className={PRIMARY} disabled={!!busy} onClick={() => void authorize()}><CheckCircle2 className="h-3.5 w-3.5" />{uk ? 'Підтвердити платіж' : 'Authorize the payment'}</button>}
   </PagePanel>;
-  if (creating) return <CreatePaymentPage language={currentLanguage} accounts={currentAccountsList} initialPayment={editing}
-    onClose={closePage} onCreated={closePage} />;
+  if (creating) return <CreatePaymentPage language={currentLanguage} accounts={currentAccountsList} initialPayment={editing} payee={payee}
+    onClose={closePage} onCreated={() => { setTab('payments'); closePage(); }} />;
+  if (batch === 'new') return <ImportForm uk={uk} onClose={closePage} onCreated={setBatch} />;
+  if (batch) return <BatchPage key={batch} id={batch} uk={uk} onClose={closePage} />;
+  if (recipient === 'new') return <RecipientForm uk={uk} onClose={closePage} onSaved={saved => { setRecipientNotice(saved.warnings.length ? (uk ? 'Отримувача збережено, але звірити його банк із довідником НБУ зараз не вдалося.' : 'The payee is saved, but its bank could not be checked in the National Bank directory now.') : ''); closePage(); }} />;
+  if (recipient) return <RecipientPage key={recipient} id={recipient} uk={uk} onClose={closePage} onPay={pay} />;
   if (detail) return <PaymentDetailsPage id={detail} language={currentLanguage} accounts={currentAccountsList} onClose={closePage} />;
+  const tabs = <Tabs<typeof tab> label={uk ? 'Платежі' : 'Payments'} value={tab} onChange={value => { setRecipientNotice(''); setTab(value); }} items={[['payments', uk ? 'Платежі' : 'Payments'], ['imports', uk ? 'З файлу' : 'From a file'], ['recipients', uk ? 'Отримувачі' : 'Payees']]} />;
+  if (tab === 'imports') return <div className="space-y-5">{tabs}<ImportList uk={uk} onOpen={setBatch} /></div>;
+  if (tab === 'recipients') return <div className="space-y-5">{tabs}<RecipientList uk={uk} notice={recipientNotice} onOpen={id => { setRecipientNotice(''); setRecipient(id); }} onPay={pay} /></div>;
   return <div className="space-y-5">
+    {tabs}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-xl font-bold text-slate-900">{uk ? 'Платежі' : 'Payments'}</h2><p className="mt-1 text-sm text-slate-500">{uk ? 'Гривневі, миттєві, валютні та міжнародні SWIFT-платежі' : 'Domestic, instant, foreign currency, and international SWIFT payments'}</p></div>
       <button className={PRIMARY} disabled={!currentAccountsList.some(a => a.status === 'ACTIVE')} onClick={() => { setEditing(null); setCreating(true); }}><Plus className="h-4 w-4" />{uk ? 'Новий платіж' : 'New payment'}</button>
@@ -210,11 +232,14 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
 type FormKind = 'DOMESTIC' | 'INSTANT' | 'OWN_FX' | 'DOMESTIC_FX' | 'SWIFT';
 const isUah = (kind: FormKind) => kind === 'DOMESTIC' || kind === 'INSTANT';
 
-function CreatePaymentPage({ language, accounts, initialPayment, onClose, onCreated }: { language: Language; accounts: BankAccount[]; initialPayment: PaymentSnapshot | null; onClose: () => void; onCreated: () => void }) {
+function CreatePaymentPage({ language, accounts, initialPayment, payee, onClose, onCreated }: { language: Language; accounts: BankAccount[]; initialPayment: PaymentSnapshot | null; payee: Recipient | null; onClose: () => void; onCreated: () => void }) {
   const uk = language === 'uk';
   const initial = initialPayment?.data;
   const [kind, setKind] = useState<FormKind>(!initial || initial.type === 'DOMESTIC' ? 'DOMESTIC' : initial.type !== 'INTERNAL' ? initial.type
     : !initial.currency || ['UAH', '980'].includes(initial.currency) ? 'DOMESTIC' : 'OWN_FX');
+  // Details of the payee that have no field here (for example, a scheme of the account); they belong to one account only.
+  const [party, setParty] = useState<paymentsApi.PaymentParty | null>(initial?.beneficiary ?? null);
+  const [picked, setPicked] = useState<Recipient | null>(null);
   const [category, setCategory] = useState<DomesticDetails['category']>(initial?.domestic?.category || (initial?.type === 'INTERNAL' ? 'OWN_ACCOUNTS' : initial?.taxes?.length ? 'BUDGET' : 'COUNTERPARTY'));
   const [sourceAccountId, setSource] = useState(initial?.sourceAccountId || accounts.find(a => a.status === 'ACTIVE' && a.currency === 'UAH')?.id || '');
   const [destinationAccountId, setDestination] = useState(initial?.destinationAccountId || '');
@@ -251,6 +276,19 @@ function CreatePaymentPage({ language, accounts, initialPayment, onClose, onCrea
   const requests = useRef(new Map<string, string>());
   const controller = useRef(new AbortController());
   useEffect(() => { const c = new AbortController(); controller.current = c; return () => c.abort(); }, []);
+  const pick = (item: Recipient) => {
+    const { beneficiary: value, swift } = item.details;
+    setPicked(item); setParty(value); setAccount(value.account || ''); setName(value.name || ''); setTaxId(value.taxId || ''); setPartyType(value.type === 'F' ? 'F' : 'U'); setBankName(value.bankName || '');
+    if (!swift) return;
+    setCountry(value.country || ''); setCity(value.structuredAddress?.city || ''); setStreet(value.structuredAddress ? value.structuredAddress.street || '' : value.address || ''); setPostalCode(value.structuredAddress?.postalCode || '');
+    setBic(swift.beneficiaryBic); setBankAddress(swift.beneficiaryBankAddress || ''); setCorrespondents(swift.correspondents || []);
+  };
+  const changeKind = (next: FormKind) => {
+    // A payee in Ukraine does not fit an international payment, and the other way round.
+    if ((next === 'SWIFT') !== (kind === 'SWIFT')) { setPicked(null); setParty(null); }
+    setKind(next); setDestination(''); setSource(accounts.find(a => a.status === 'ACTIVE' && (a.currency === 'UAH') === isUah(next))?.id || '');
+  };
+  useEffect(() => { if (payee) { if (payee.details.type === 'SWIFT') changeKind('SWIFT'); pick(payee); } }, [payee]);
   const eligible = accounts.filter(a => a.status === 'ACTIVE' && (a.currency === 'UAH') === isUah(kind));
   const source = eligible.find(a => a.id === sourceAccountId);
   const own = kind === 'OWN_FX' || kind === 'DOMESTIC' && category === 'OWN_ACCOUNTS';
@@ -295,7 +333,7 @@ function CreatePaymentPage({ language, accounts, initialPayment, onClose, onCrea
               ...initial, ...common, type: own ? 'INTERNAL' : 'DOMESTIC', amountMinor, currency: 'UAH',
               destinationAccountId: own ? destinationAccountId : undefined,
               beneficiary: own ? { name: destination?.name, account: destination?.iban } : {
-                ...initial?.beneficiary, ...body.beneficiary, bankCode: body.beneficiary?.account?.slice(4, 10),
+                ...party, ...body.beneficiary, bankCode: body.beneficiary?.account?.slice(4, 10),
               },
               taxes: body.taxes,
               domestic: { category, transferPriority: priority, currencyCode: '980',
@@ -311,7 +349,7 @@ function CreatePaymentPage({ language, accounts, initialPayment, onClose, onCrea
         } else if (kind !== 'SWIFT') {
           const data: paymentsApi.PaymentData = { ...initial, ...common, type: kind === 'OWN_FX' ? 'INTERNAL' : kind, amountMinor, currency: source.currency,
             destinationAccountId: own ? destinationAccountId : undefined,
-            beneficiary: own ? undefined : { ...initial?.beneficiary, account: payeeAccount, name: name.trim(), taxId: taxId.trim(),
+            beneficiary: own ? undefined : { ...party, account: payeeAccount, name: name.trim(), taxId: taxId.trim(),
               bankCode: payeeAccount.slice(4, 10), bankName: bankName.trim(), type: partyType, country: 'UA' } };
           result = initialPayment
             ? await paymentsApi.replacePayment(initialPayment.id, initialPayment.revision, data, {
@@ -324,9 +362,7 @@ function CreatePaymentPage({ language, accounts, initialPayment, onClose, onCrea
             ? { ...initial?.regulatory, foreignTrade: Object.keys(foreignTrade).length ? foreignTrade : undefined } : undefined;
           const body: CreateSwiftPaymentBody = { ...initial, ...common, type: 'SWIFT', amountMinor, currency: source.currency,
             regulatory,
-            beneficiary: { ...initial?.beneficiary, account: payeeAccount, name: name.trim(), bankName: bankName.trim(), country,
-              address: [street, postalCode, city].map(part => part.trim()).filter(Boolean).join(', '),
-              structuredAddress: { ...initial?.beneficiary?.structuredAddress, country, city: city.trim(), street: street.trim() || undefined, postalCode: postalCode.trim() || undefined } },
+            beneficiary: { ...party, account: payeeAccount, name: name.trim(), bankName: bankName.trim(), ...swiftAddress(party, country, city, street, postalCode) },
             swift: { ...initial?.swift, beneficiaryBic: payeeBic, beneficiaryBankAddress: bankAddress.trim(), chargeBearer,
               feeAccountId: chargeBearer === 'CRED' ? undefined : feeAccountId, operationCode: operationCode.trim(), correspondents: correspondents.map(value => ({ ...value,
                 bic: value.bic.trim(), bankName: value.bankName.trim(), country: value.bic.trim().slice(4, 6), account: value.account?.trim() || undefined })) },
@@ -353,11 +389,11 @@ function CreatePaymentPage({ language, accounts, initialPayment, onClose, onCrea
     {error && <ErrorNotice text={error} />}
     {created && <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-700">{uk ? 'Чернетку вже збережено. Ви можете повторити подання на підпис або повернутися до платежів.' : 'The draft is saved. Retry preparing it for authorization or return to payments.'}</p>}
     <fieldset disabled={busy || !!created} className="space-y-4 disabled:opacity-60">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label={uk ? 'Тип платежу' : 'Payment type'}><select className={INP} disabled={!!initialPayment} value={kind} onChange={e => { const next = e.target.value as FormKind; setKind(next); setDestination(''); setSource(accounts.find(a => a.status === 'ACTIVE' && (a.currency === 'UAH') === isUah(next))?.id || ''); }}>{(['DOMESTIC', 'INSTANT', 'DOMESTIC_FX', 'OWN_FX', 'SWIFT'] as const).map(value => <option key={value} value={value}>{value === 'OWN_FX' ? (uk ? 'У валюті між власними рахунками' : 'Own accounts in foreign currency') : typeLabel(value, uk)}</option>)}</select></Field>{kind === 'DOMESTIC' && <Field label={uk ? 'Категорія' : 'Category'}><select className={INP} value={category} onChange={e => setCategory(e.target.value as DomesticDetails['category'])}><option value="COUNTERPARTY">{uk ? 'Контрагенту' : 'Counterparty'}</option><option value="OWN_ACCOUNTS">{uk ? 'Між власними рахунками' : 'Own accounts'}</option><option value="BUDGET">{uk ? 'До бюджету' : 'Budget'}</option></select></Field>}{kind === 'DOMESTIC' && <Field label={uk ? 'Терміновість' : 'Priority'}><select className={INP} value={priority} onChange={e => setPriority(e.target.value as DomesticDetails['transferPriority'])}><option value="STANDARD">{uk ? 'Звичайний' : 'Standard'}</option><option value="URGENT">{uk ? 'Терміновий' : 'Urgent'}</option></select></Field>}</div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label={uk ? 'Тип платежу' : 'Payment type'}><select className={INP} disabled={!!initialPayment} value={kind} onChange={e => changeKind(e.target.value as FormKind)}>{(['DOMESTIC', 'INSTANT', 'DOMESTIC_FX', 'OWN_FX', 'SWIFT'] as const).map(value => <option key={value} value={value}>{value === 'OWN_FX' ? (uk ? 'У валюті між власними рахунками' : 'Own accounts in foreign currency') : typeLabel(value, uk)}</option>)}</select></Field>{kind === 'DOMESTIC' && <Field label={uk ? 'Категорія' : 'Category'}><select className={INP} value={category} onChange={e => setCategory(e.target.value as DomesticDetails['category'])}><option value="COUNTERPARTY">{uk ? 'Контрагенту' : 'Counterparty'}</option><option value="OWN_ACCOUNTS">{uk ? 'Між власними рахунками' : 'Own accounts'}</option><option value="BUDGET">{uk ? 'До бюджету' : 'Budget'}</option></select></Field>}{kind === 'DOMESTIC' && <Field label={uk ? 'Терміновість' : 'Priority'}><select className={INP} value={priority} onChange={e => setPriority(e.target.value as DomesticDetails['transferPriority'])}><option value="STANDARD">{uk ? 'Звичайний' : 'Standard'}</option><option value="URGENT">{uk ? 'Терміновий' : 'Urgent'}</option></select></Field>}</div>
       <Field label={uk ? 'Рахунок списання' : 'Debit account'}><select className={INP} required value={sourceAccountId} onChange={e => { setSource(e.target.value); setDestination(''); }}><option value="">{uk ? 'Оберіть рахунок' : 'Select account'}</option>{eligible.map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency} · {a.iban}</option>)}</select></Field>
       {!eligible.length && <ErrorNotice text={uk ? 'Немає активного рахунку для цього типу платежу.' : 'No active account supports this payment type.'} />}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><Field label={uk ? 'Номер документа' : 'Document number'}><input className={INP} required maxLength={35} pattern="[\p{L}\p{N}_\-]{1,35}" value={documentNumber} onChange={e => setDocumentNumber(e.target.value)} /></Field><Field label={uk ? 'Дата документа' : 'Document date'}><input className={INP} required type="date" value={documentDate} onChange={e => setDocumentDate(e.target.value)} /></Field><Field label={uk ? 'Дата валютування' : 'Value date'}><input className={INP} required type="date" min={documentDate} value={valueDate} onChange={e => setValueDate(e.target.value)} /></Field></div>
-      {own ? <Field label={uk ? 'Рахунок зарахування' : 'Destination account'}><select className={INP} required value={destinationAccountId} onChange={e => setDestination(e.target.value)}><option value="">{uk ? 'Оберіть рахунок' : 'Select account'}</option>{eligible.filter(a => a.id !== sourceAccountId && a.currency === source?.currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency} · {a.iban}</option>)}</select></Field> : <div className="space-y-3 rounded-xl border border-slate-100 p-4"><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label={(uk ? 'Назва отримувача' : 'Payee name') + latinHint}><input className={INP} required {...latin} maxLength={140} value={name} onChange={e => setName(e.target.value)} /></Field><Field label={uk ? 'IBAN / рахунок отримувача' : 'Payee IBAN / account'}><input className={INP} required maxLength={42} value={account} onChange={e => setAccount(e.target.value)} /></Field><Field label={(uk ? 'Банк отримувача' : 'Payee bank') + latinHint}><input className={INP} required {...latin} maxLength={140} value={bankName} onChange={e => setBankName(e.target.value)} /></Field>{kind !== 'SWIFT' ? <><Field label="ЄДРПОУ / РНОКПП"><input className={INP} required pattern="([0-9]{8}|[0-9]{10})" inputMode="numeric" value={taxId} onChange={e => setTaxId(e.target.value)} /></Field><Field label={uk ? 'Тип отримувача' : 'Payee type'}><select className={INP} value={partyType} onChange={e => setPartyType(e.target.value as 'U' | 'F')}><option value="U">{uk ? 'Юридична особа' : 'Legal entity'}</option><option value="F">{uk ? 'Фізична особа' : 'Individual'}</option></select></Field></> : <><Field label={uk ? 'Країна отримувача (2 літери)' : 'Payee country (2 letters)'}><input className={INP} required pattern="[A-Z]{2}" maxLength={2} value={country} onChange={e => setCountry(e.target.value.toUpperCase())} /></Field><Field label={uk ? 'Місто отримувача' : 'Payee city'}><input className={INP} required {...latin} maxLength={35} value={city} onChange={e => setCity(e.target.value)} /></Field><Field label={uk ? 'Вулиця, будинок' : 'Street and building'}><input className={INP} {...latin} maxLength={80} value={street} onChange={e => setStreet(e.target.value)} /></Field><Field label={uk ? 'Поштовий індекс' : 'Postal code'}><input className={INP} {...latin} maxLength={16} value={postalCode} onChange={e => setPostalCode(e.target.value)} /></Field><Field label="BIC / SWIFT"><input className={INP} required pattern="[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?" maxLength={11} value={bic} onChange={e => setBic(e.target.value.toUpperCase())} /></Field><Field label={uk ? 'Адреса банку отримувача' : 'Payee bank address'}><input className={INP} required {...latin} maxLength={140} value={bankAddress} onChange={e => setBankAddress(e.target.value)} /></Field><Field label={uk ? 'Код операції' : 'Operation code'}><input className={INP} required maxLength={32} value={operationCode} onChange={e => setOperationCode(e.target.value)} /></Field></>}</div></div>}
+      {own ? <Field label={uk ? 'Рахунок зарахування' : 'Destination account'}><select className={INP} required value={destinationAccountId} onChange={e => setDestination(e.target.value)}><option value="">{uk ? 'Оберіть рахунок' : 'Select account'}</option>{eligible.filter(a => a.id !== sourceAccountId && a.currency === source?.currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency} · {a.iban}</option>)}</select></Field> : <div className="space-y-3 rounded-xl border border-slate-100 p-4"><RecipientPicker uk={uk} type={kind === 'SWIFT' ? 'SWIFT' : 'DOMESTIC'} onPick={pick} />{picked && <RequisitesChanged item={picked} uk={uk} />}<div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label={(uk ? 'Назва отримувача' : 'Payee name') + latinHint}><input className={INP} required {...latin} maxLength={140} value={name} onChange={e => setName(e.target.value)} /></Field><Field label={uk ? 'IBAN / рахунок отримувача' : 'Payee IBAN / account'}><input className={INP} required maxLength={42} value={account} onChange={e => { setAccount(e.target.value); setParty(null); setPicked(null); }} /></Field><Field label={(uk ? 'Банк отримувача' : 'Payee bank') + latinHint}><input className={INP} required {...latin} maxLength={140} value={bankName} onChange={e => setBankName(e.target.value)} /></Field>{kind !== 'SWIFT' ? <><Field label="ЄДРПОУ / РНОКПП"><input className={INP} required pattern="([0-9]{8}|[0-9]{10})" inputMode="numeric" value={taxId} onChange={e => setTaxId(e.target.value)} /></Field><Field label={uk ? 'Тип отримувача' : 'Payee type'}><select className={INP} value={partyType} onChange={e => setPartyType(e.target.value as 'U' | 'F')}><option value="U">{uk ? 'Юридична особа' : 'Legal entity'}</option><option value="F">{uk ? 'Фізична особа' : 'Individual'}</option></select></Field></> : <><Field label={uk ? 'Країна отримувача (2 літери)' : 'Payee country (2 letters)'}><input className={INP} required pattern="[A-Z]{2}" maxLength={2} value={country} onChange={e => setCountry(e.target.value.toUpperCase())} /></Field><Field label={uk ? 'Місто отримувача' : 'Payee city'}><input className={INP} required {...latin} maxLength={35} value={city} onChange={e => setCity(e.target.value)} /></Field><Field label={uk ? 'Вулиця, будинок' : 'Street and building'}><input className={INP} {...latin} maxLength={80} value={street} onChange={e => setStreet(e.target.value)} /></Field><Field label={uk ? 'Поштовий індекс' : 'Postal code'}><input className={INP} {...latin} maxLength={16} value={postalCode} onChange={e => setPostalCode(e.target.value)} /></Field><Field label="BIC / SWIFT"><input className={INP} required pattern="[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?" maxLength={11} value={bic} onChange={e => setBic(e.target.value.toUpperCase())} /></Field><Field label={uk ? 'Адреса банку отримувача' : 'Payee bank address'}><input className={INP} required {...latin} maxLength={140} value={bankAddress} onChange={e => setBankAddress(e.target.value)} /></Field><Field label={uk ? 'Код операції' : 'Operation code'}><input className={INP} required maxLength={32} value={operationCode} onChange={e => setOperationCode(e.target.value)} /></Field></>}</div></div>}
       {kind === 'SWIFT' && <div className="space-y-3 rounded-xl border border-slate-100 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-700">{uk ? 'Банки-кореспонденти (за потреби)' : 'Correspondent banks (if needed)'}</p>
           {correspondents.length < 2 && <button type="button" className={BTN} onClick={() => setCorrespondents(previous => [...previous, { bic: '', bankName: '', country: '' }])}><Plus className="h-3.5 w-3.5" />{uk ? 'Додати' : 'Add'}</button>}</div>

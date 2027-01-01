@@ -14,6 +14,7 @@ import { SecureMessaging } from './SecureMessaging';
 import { StatementsView } from './StatementsView';
 import { AcquiringView } from './office/AcquiringView';
 import { BudgetView } from './office/BudgetView';
+import { CurrencyView } from './office/CurrencyView';
 import { DepositsView } from './office/DepositsView';
 import { PayoutsView } from './office/PayoutsView';
 import { SectionBoundary } from './office/SectionBoundary';
@@ -210,7 +211,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ currentLanguage, o
     { id: 'acquiring', label: uk ? 'Еквайринг' : 'Card payments', icon: Store, available: true },
     { id: 'tickets', label: uk ? 'Тікети та підтримка' : 'Tickets & support', icon: MessageSquare, available: true },
     { id: 'statements', label: uk ? 'Виписки' : 'Statements', icon: FileText, available: true },
-    { id: 'currency', label: uk ? 'Валютні операції' : 'Currency exchange', icon: Globe, available: false },
+    { id: 'currency', label: uk ? 'Валютні операції' : 'Currency exchange', icon: Globe, available: true },
     { id: 'company', label: uk ? 'Компанія' : 'Company', icon: Building2, available: true },
     { id: 'access', label: uk ? 'Керування доступом' : 'Access management', icon: Lock, available: false },
     { id: 'profile', label: uk ? 'Мій профіль' : 'My profile', icon: User, available: true },
@@ -370,7 +371,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ currentLanguage, o
             <button onClick={() => setActiveMenuTab('payments')} className={`${panelClass} text-left flex gap-4 items-center hover:border-blue-300`}><Send className="w-6 h-6 text-blue-600" /><span><span className="block font-bold text-sm">{uk ? 'Платежі компанії' : 'Company payments'}</span><span className={`block text-xs mt-1 ${mutedClass}`}>{uk ? 'Створення, перевірка та статуси платежів' : 'Create, validate and track payments'}</span></span></button>
             <button onClick={() => setActiveMenuTab('tickets')} className={`${panelClass} text-left flex gap-4 items-center hover:border-blue-300`}><MessageSquare className="w-6 h-6 text-blue-600" /><span><span className="block font-bold text-sm">{uk ? 'Звернення до банку' : 'Contact the bank'}</span><span className={`block text-xs mt-1 ${mutedClass}`}>{uk ? 'Ваші тікети, відповіді та вкладення' : 'Your tickets, replies and attachments'}</span></span></button>
           </div>
-        </> : activeMenuTab === 'accounts' ? accountTable : ['payments', 'signatures', 'recurring', 'payouts', 'deposits', 'budget', 'acquiring', 'tickets', 'statements'].includes(activeMenuTab) ? (
+        </> : activeMenuTab === 'accounts' ? accountTable : ['payments', 'signatures', 'recurring', 'payouts', 'deposits', 'budget', 'acquiring', 'currency', 'tickets', 'statements'].includes(activeMenuTab) ? (
           contextLoading || profilesLoading || contextError || !activeProfile
             ? dataState(contextLoading || profilesLoading, contextError, uk ? 'Оберіть компанію.' : 'Select a company.')
             : <section className="rounded-3xl bg-white p-4 md:p-6 text-slate-800 border border-slate-100"><SectionBoundary key={`${activeMenuTab}:${refreshKey}`} uk={uk}>{activeMenuTab === 'payments'
@@ -381,6 +382,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ currentLanguage, o
               : activeMenuTab === 'deposits' ? <DepositsView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
               : activeMenuTab === 'budget' ? <BudgetView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
               : activeMenuTab === 'acquiring' ? <AcquiringView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
+              : activeMenuTab === 'currency' ? <CurrencyView key={`${selectedProfileReference}:${refreshKey}`} uk={uk} accounts={accounts} />
               : activeMenuTab === 'statements' ? accountsError || !accounts.length ? dataState(false, accountsError, uk ? 'Для цієї компанії немає доступних рахунків.' : 'No accounts are available for this company.')
                 : <StatementsView key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} currentAccountsList={accounts} />
               : <SecureMessaging key={`${selectedProfileReference}:${refreshKey}`} currentLanguage={currentLanguage} />}</SectionBoundary></section>

@@ -1,12 +1,14 @@
 import { useCallback, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { Plus } from 'lucide-react';
 import type { BankAccount } from '../../types';
+import type { Recipient } from '../../api/beneficiaries';
 import * as api from '../../api/standingOrders';
 import type { Schedule, StandingOrder } from '../../api/standingOrders';
 import * as esign from '../../api/esign';
 import { usePageBack } from '../../navigation';
 import { PagePanel } from '../PagePanel';
 import { Badge, BUTTON, CELL, Content, day, Field, Heading, INPUT, kyivDay, money, Note, NUMBER, PRIMARY, Problem, Rows, Table, toMinor, useAction, useLoad, type States } from './kit';
+import { RecipientPicker, RequisitesChanged } from './Recipients';
 import { SigningCard } from './SigningCard';
 import { PAYMENT_STATES } from './PayoutsView';
 
@@ -26,10 +28,13 @@ function OrderForm({ uk, accounts, onClose, onCreated }: Common & { onClose: () 
   const usable = accounts.filter(account => account.currency === 'UAH' && account.status === 'ACTIVE'); const { busy, error, run, setError } = useAction(uk);
   const [form, setForm] = useState({ name: '', source: usable[0]?.id ?? '', payee: '', iban: '', bank: '', taxId: '', person: 'U' as 'U' | 'F', amount: '', purpose: '', number: '', start: kyivDay(1), end: '' }); const [schedule, setSchedule] = useState<Pick<Schedule, 'cadence' | 'interval' | 'nonWorkingDay'>>({ cadence: 'MONTHLY', interval: 1, nonWorkingDay: 'NEXT' });
   const input = (key: Exclude<keyof typeof form, 'person'>, label: string, more: InputHTMLAttributes<HTMLInputElement> = {}, hint?: string) => <Field label={label} hint={hint}><input className={INPUT} required value={form[key]} onChange={event => setForm(previous => ({ ...previous, [key]: event.target.value }))} {...more} /></Field>;
+  const [picked, setPicked] = useState<Recipient | null>(null);
+  const pick = (item: Recipient) => { const value = item.details.beneficiary; setPicked(item); setForm(previous => ({ ...previous, payee: value.name ?? '', iban: value.account ?? '', bank: value.bankName ?? '', taxId: value.taxId ?? '', person: value.type === 'F' ? 'F' : 'U' })); };
   const save = (event: FormEvent) => { event.preventDefault(); const amountMinor = toMinor(form.amount); if (!amountMinor) { setError(uk ? 'Перевірте суму.' : 'Check the amount.'); return; } const iban = form.iban.replace(/\s/g, '').toUpperCase();
     void run('create', key => api.create(form.name.trim(), { payment: { type: 'DOMESTIC', sourceAccountId: form.source, documentNumber: form.number.trim(), amountMinor, currency: 'UAH', purpose: form.purpose.trim(), beneficiary: { account: iban, name: form.payee.trim(), taxId: form.taxId.trim(), bankCode: iban.slice(4, 10), bankName: form.bank.trim(), country: 'UA', type: form.person } }, schedule: { ...schedule, startDate: form.start, endDate: form.end } }, key), onCreated); };
   return <PagePanel title={uk ? 'Новий регулярний платіж' : 'New standing order'} onBack={onClose} busy={!!busy}><form className="max-w-2xl space-y-4" onSubmit={save}>{input('name', uk ? 'Назва для себе' : 'Name for yourself', { maxLength: 100 })}
     <Field label={uk ? 'Рахунок списання' : 'Debit account'}><select className={INPUT} required value={form.source} onChange={event => setForm(previous => ({ ...previous, source: event.target.value }))}>{usable.map(account => <option key={account.id} value={account.id}>{account.name} · {account.iban}</option>)}</select></Field>
+    <RecipientPicker uk={uk} type="DOMESTIC" onPick={pick} />{picked && <RequisitesChanged item={picked} uk={uk} />}
     <div className="grid gap-4 sm:grid-cols-2">{input('payee', uk ? 'Отримувач' : 'Payee', { maxLength: 140 })}<Field label={uk ? 'Хто це' : 'Who it is'}><select className={INPUT} value={form.person} onChange={event => setForm(previous => ({ ...previous, person: event.target.value as 'U' | 'F' }))}><option value="U">{uk ? 'Юридична особа' : 'Company'}</option><option value="F">{uk ? 'Фізична особа' : 'Person'}</option></select></Field>{input('iban', uk ? 'IBAN отримувача' : 'Payee IBAN', { maxLength: 40 })}{input('bank', uk ? 'Банк отримувача' : 'Payee bank', { maxLength: 140 })}{input('taxId', uk ? 'ЄДРПОУ або РНОКПП' : 'Tax ID', { inputMode: 'numeric', maxLength: 10 })}{input('amount', uk ? 'Сума, UAH' : 'Amount, UAH', { inputMode: 'decimal' })}{input('number', uk ? 'Номер документа' : 'Document number', { maxLength: 20 })}</div>
     {input('purpose', uk ? 'Призначення' : 'Purpose', { maxLength: 140 }, uk ? 'Замість {period} буде місяць платежу, наприклад 01.2027.' : '{period} becomes the month of the payment, for example 01.2027.')}
     <div className="grid gap-4 sm:grid-cols-2"><Field label={uk ? 'Період' : 'Period'}><select className={INPUT} value={schedule.cadence} onChange={event => setSchedule(previous => ({ ...previous, cadence: event.target.value as Schedule['cadence'] }))}><option value="MONTHLY">{uk ? 'Місяць' : 'Month'}</option><option value="WEEKLY">{uk ? 'Тиждень' : 'Week'}</option></select></Field><Field label={uk ? 'Раз на скільки періодів' : 'Once in how many periods'}><input className={INPUT} type="number" min={1} max={12} required value={schedule.interval} onChange={event => setSchedule(previous => ({ ...previous, interval: Number(event.target.value) }))} /></Field>

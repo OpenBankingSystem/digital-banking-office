@@ -10,13 +10,20 @@ export const PRIMARY = 'inline-flex items-center justify-center gap-1.5 rounded-
 const FIELDS: Record<string, [string, string]> = {
   account: ['payee IBAN', 'IBAN отримувача'], iban: ['IBAN', 'IBAN'], name: ['name', 'назва'], taxId: ['tax ID', 'ЄДРПОУ або РНОКПП'], bankName: ['bank name', 'назва банку'], bankCode: ['bank code', 'МФО банку'], purpose: ['purpose', 'призначення'], amountMinor: ['amount', 'сума'],
   documentNumber: ['document number', 'номер документа'], sourceAccountId: ['debit account', 'рахунок списання'], startDate: ['first payment', 'перший платіж'], endDate: ['last day', 'останній день'], termDays: ['term', 'строк'], fundingAccountId: ['debit account', 'рахунок списання'], returnAccountId: ['account to return to', 'рахунок повернення'], contractDate: ['contract date', 'дата договору'], service: ['service', 'послуга'],
+  beneficiaryBic: ['SWIFT/BIC', 'SWIFT/BIC'], beneficiaryBankAddress: ['bank address', 'адреса банку'], country: ['country', 'країна'], address: ['address', 'адреса'], city: ['city', 'місто'], street: ['street', 'вулиця'], bic: ['BIC of the correspondent bank', 'BIC банку-кореспондента'],
+  debitAccountId: ['debit account', 'рахунок списання'], creditAccountId: ['credit account', 'рахунок зарахування'], fixedRate: ['rate', 'курс'], settlementDate: ['agreed date', 'узгоджена дата'], groundCode: ['ground', 'підстава'], operationCode: ['operation code', 'код операції'], contract: ['contract', 'договір'], documents: ['documents', 'документи'], number: ['number of the contract or document', 'номер договору або документа'], date: ['date of the contract or document', 'дата договору або документа'], documentDate: ['date of the order', 'дата заявки'], ownFundsExemption: ['why buy the currency you already hold', 'чому потрібна купівля, якщо валюта вже є'],
 };
 const CODES: Record<string, [string, string]> = {
   ACCESS_DENIED: ['You do not have permission for this action.', 'Недостатньо прав для цієї дії.'],
+  BENEFICIARY_ALREADY_EXISTS: ['A payee with this account is already in the directory.', 'Отримувач із таким рахунком уже є в довіднику.'],
   SIGNATURE_REQUIRED: ['The document is not signed yet.', 'Документ ще не підписано.'],
   SIGNED_CONDITIONS_CHANGED: ['The account has changed since signing. Cancel and prepare the document again.', 'Рахунок змінився після підпису. Скасуйте документ і підготуйте його знову.'],
   SIGNING_REQUEST_CHANGED: ['Open the signing again.', 'Відкрийте підпис знову.'],
   SIGNATURE_MATRIX_REQUIRED: ['Set up the signature matrix of the company first.', 'Спершу налаштуйте матрицю підписів компанії.'],
+  SIGNATURE_MATRIX_NOT_CONFIGURED: ['Set up the signature matrix of the company first.', 'Спершу налаштуйте матрицю підписів компанії.'],
+  ACCOUNT_NUMBER_CHANGED: ['The account number has changed since signing. Cancel the order and prepare it again.', 'Номер рахунку змінився після підпису. Скасуйте заявку й підготуйте її знову.'],
+  DOCUMENT_NUMBER_USED: ['An order with this number already exists.', 'Заявка з таким номером уже є.'],
+  NO_OFFICIAL_RATE: ['The National Bank has no rate for this currency.', 'НБУ не встановлює курс цієї валюти.'],
   REFUND_EXCEEDS_PAYMENT: ['The refunds together would exceed the payment.', 'Разом повернення перевищать оплату.'],
   PAYMENT_NOT_REFUNDABLE: ['This payment cannot be refunded.', 'Цю оплату не можна повернути.'],
   INVALID_CALLBACK_URL: ['Enter a public https address.', 'Вкажіть публічну адресу https.'],
@@ -99,12 +106,13 @@ export function useAction(uk: boolean) {
 
 export const money = (minor: number | string | null | undefined, currency: string, uk = true) => {
   if (minor === null || minor === undefined) return '—';
-  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const digits = currencyDigits(currency);
   return new Intl.NumberFormat(uk ? 'uk-UA' : 'en-US', { style: 'currency', currency }).format(Number(minor) / 10 ** digits);
 };
+export const currencyDigits = (currency: string) => new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
 /** Null when the text is not an amount. */
 export function toMinor(text: string, digits = 2): number | null {
-  const match = new RegExp(`^(\\d{1,12})(?:[.,](\\d{1,${digits}}))?$`).exec(text.replace(/\s/g, ''));
+  const match = new RegExp(digits ? `^(\\d{1,12})(?:[.,](\\d{1,${digits}}))?$` : '^(\\d{1,12})$').exec(text.replace(/\s/g, ''));
   return match ? Number(match[1]) * 10 ** digits + Number((match[2] ?? '').padEnd(digits, '0') || 0) : null;
 }
 export const day = (value: string | null | undefined, uk = true) => value ? new Date(value.length === 10 ? `${value}T12:00:00Z` : value).toLocaleDateString(uk ? 'uk-UA' : 'en-GB', { timeZone: 'Europe/Kyiv' }) : '—';

@@ -7,7 +7,7 @@ import { BUTTON, CELL, Content, Heading, moment, Note, PRIMARY, Problem, Table, 
 import { SigningCard } from './SigningCard';
 
 export const DOCUMENTS: Record<string, [string, string]> = {
-  PAYMENT: ['Payment', 'Платіж'], STANDING_ORDER: ['Standing order', 'Регулярний платіж'], DEPOSIT: ['Deposit instruction', 'Доручення щодо депозиту'],
+  PAYMENT: ['Payment', 'Платіж'], STANDING_ORDER: ['Standing order', 'Регулярний платіж'], DEPOSIT: ['Deposit instruction', 'Доручення щодо депозиту'], CURRENCY_EXCHANGE: ['Currency exchange', 'Обмін валюти'],
   ACQUIRING_MERCHANT: ['Card acceptance application', 'Заявка на еквайринг'], ACQUIRING_REFUND: ['Card refund', 'Повернення на картку'], SIGNATURE_MATRIX: ['Change of the signature rules', 'Зміна правил підписання'], DOCUMENT: ['Document', 'Документ'],
 };
 export function PendingSignaturesView({ uk, profiles, onOpenProfile }: { uk: boolean; profiles: CorporateProfile[]; onOpenProfile: (profileReference: string) => void }) {

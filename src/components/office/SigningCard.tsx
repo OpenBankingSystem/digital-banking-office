@@ -9,10 +9,17 @@ const NAMES: Record<string, [string, string]> = {
   channel: ['Channel', 'Спосіб'], mcc: ['Activity code (MCC)', 'Код діяльності (MCC)'], siteUrl: ['Site', 'Сайт'], address: ['Address', 'Адреса'], settlementIban: ['Account for payouts', 'Рахунок для виплат'], sourceIban: ['Debit account', 'Рахунок списання'], fundingIban: ['Debit account', 'Рахунок списання'], returnIban: ['Return to', 'Повернути на'], interestIban: ['Interest to', 'Відсотки на'],
   changes: ['Change of the rules', 'Зміна правил'], iban: ['IBAN', 'IBAN'], orderId: ['Order', 'Замовлення'], reason: ['Reason', 'Причина'], currency: ['Currency', 'Валюта'], documentNumber: ['Document number', 'Номер документа'], documentDate: ['Document date', 'Дата документа'], valueDate: ['Value date', 'Дата валютування'], agreementNumber: ['Agreement', 'Договір'],
   purpose: ['Purpose', 'Призначення'], kind: ['Instruction', 'Доручення'], termDays: ['Term, days', 'Строк, днів'], annualRate: ['Rate, %', 'Ставка, %'], productName: ['Deposit', 'Депозит'], maskedNumber: ['Card', 'Картка'], vatRatePercent: ['VAT rate, %', 'Ставка ПДВ, %'],
+  dealType: ['Operation', 'Операція'], debitIban: ['Debit account', 'Рахунок списання'], creditIban: ['Credit account', 'Рахунок зарахування'], debitCurrency: ['Debit currency', 'Валюта списання'], creditCurrency: ['Credit currency', 'Валюта зарахування'], 'DEBIT.amountMinor': ['Amount to debit', 'Сума списання'], 'CREDIT.amountMinor': ['Amount to get', 'Сума зарахування'], rateType: ['Rate', 'Курс'], fixedRate: ['Agreed rate', 'Погоджений курс'], settlement: ['When to exchange', 'Коли обміняти'], settlementDate: ['Agreed date', 'Узгоджена дата'], groundCode: ['Ground, code', 'Підстава, код'], operationCode: ['Operation code', 'Код операції'], contract: ['Contract', 'Договір'], documents: ['Document', 'Документ'], ownFundsExemption: ['Why buy when it is already held', 'Чому потрібна купівля, якщо валюта вже є'], contactName: ['Contact person', 'Контактна особа'], contactPhone: ['Contact phone', 'Контактний телефон'],
   cadence: ['Repeats', 'Повторюється'], interval: ['Once in how many periods', 'Раз на скільки періодів'], startDate: ['First payment', 'Перший платіж'], endDate: ['Last day', 'Останній день'], nonWorkingDay: ['On a day off', 'У неробочий день'],
   amountMinor: ['Amount', 'Сума'], refundMinor: ['Refund', 'Повернути'], paidMinor: ['Paid', 'Оплачено'], minReplenishmentMinor: ['Least top-up', 'Найменше поповнення'], minBalanceMinor: ['Least balance', 'Найменший залишок'], maxBalanceMinor: ['Largest balance', 'Найбільший залишок'], vatAmountMinor: ['Including VAT', 'У тому числі ПДВ'], 'taxes.amountMinor': ['Tax', 'Податок'],
 };
-const VALUES: Record<string, [string, string]> = { ONLINE: ['On a site', 'На сайті'], POS: ['In a store', 'У торговій точці'], OPEN: ['Open a deposit', 'Відкриття депозиту'], REPLENISH: ['Top up', 'Поповнення'], WITHDRAW: ['Withdraw a part', 'Часткове зняття'], CLOSE: ['Close', 'Закриття'], RENEWAL: ['Automatic renewal', 'Автоматичне продовження'], MONTHLY: ['Every month', 'Щомісяця'], WEEKLY: ['Every week', 'Щотижня'], NEXT: ['On the next working day', 'Наступного робочого дня'], PREVIOUS: ['On the previous working day', 'Попереднього робочого дня'], SAME: ['On the same day', 'Того самого дня'] };
+const VALUES: Record<string, [string, string]> = { BUY: ['Purchase of currency', 'Купівля валюти'], SELL: ['Sale of currency', 'Продаж валюти'], CONVERT: ['Conversion', 'Конвертація'], MARKET: ['Rate of the bank at execution', 'Курс банку під час виконання'], FIXED: ['Agreed with the bank', 'Погоджений з банком'], TOD: ['Today', 'Сьогодні'], TOM: ['On the next bank day', 'Наступного банківського дня'], SPOT: ['In two bank days', 'Через два банківські дні'], FORWARD: ['On an agreed date', 'В узгоджену дату'], ONLINE: ['On a site', 'На сайті'], POS: ['In a store', 'У торговій точці'], OPEN: ['Open a deposit', 'Відкриття депозиту'], REPLENISH: ['Top up', 'Поповнення'], WITHDRAW: ['Withdraw a part', 'Часткове зняття'], CLOSE: ['Close', 'Закриття'], RENEWAL: ['Automatic renewal', 'Автоматичне продовження'], MONTHLY: ['Every month', 'Щомісяця'], WEEKLY: ['Every week', 'Щотижня'], NEXT: ['On the next working day', 'Наступного робочого дня'], PREVIOUS: ['On the previous working day', 'Попереднього робочого дня'], SAME: ['On the same day', 'Того самого дня'] };
+/** A contract or an invoice reads as one line; anything else there is shown field by field. */
+function reference(value: unknown, uk: boolean): string | null {
+  const item = value as Record<string, unknown> | null;
+  if (!item || typeof item !== 'object' || typeof item.number !== 'string' || Object.keys(item).some(key => !['type', 'number', 'date', 'amountMinor', 'currency', 'counterparty'].includes(key))) return null;
+  return [`${item.type ? `${item.type} ` : ''}№ ${item.number}`, item.date && day(String(item.date), uk), item.amountMinor != null && typeof item.currency === 'string' && money(Number(item.amountMinor), item.currency, uk), item.counterparty].filter(Boolean).join(', ');
+}
 export const isSigned = (request: esign.SigningRequest | null) => !!request && /VERIFIED|AUTHORIZED/.test(request.state);
 /** What a person signs, without technical fields. An amount without a known name keeps its field name: it must not pass for another one. */
 export function facts(json: string, uk: boolean): [string, string][] {
@@ -22,12 +29,17 @@ export function facts(json: string, uk: boolean): [string, string][] {
     if (known || always) found.push([known ? known[uk ? 1 : 0] : path.join('.'), text]);
   };
   const walk = (value: object, path: string[], currency: string) => {
-    const own = (value as { currency?: unknown }).currency; const unit = typeof own === 'string' && /^[A-Z]{3}$/.test(own) ? own : currency;
+    const { currency: plain, amountSide, debitCurrency, creditCurrency } = value as Record<string, unknown>;
+    // An exchange has two currencies: its amount belongs to the ordered side.
+    const side = amountSide === 'DEBIT' || amountSide === 'CREDIT' ? amountSide : null;
+    const own = side ? (side === 'DEBIT' ? debitCurrency : creditCurrency) : plain; const unit = typeof own === 'string' && /^[A-Z]{3}$/.test(own) ? own : currency;
     for (const [key, item] of Object.entries(value)) {
       const next = Array.isArray(value) ? path : [...path, key];
       if (item === null || item === '') continue;
-      if (typeof item === 'object') walk(item, next, unit);
-      else if (key.endsWith('Minor')) { if (Number(item) > 0) add(next, money(item, unit, uk), true); }
+      const line = Array.isArray(value) && path.at(-1) === 'documents' || key === 'contract' ? reference(item, uk) : null;
+      if (line) add(next, line);
+      else if (typeof item === 'object') walk(item, next, unit);
+      else if (key.endsWith('Minor')) { if (Number(item) > 0) add(side && key === 'amountMinor' ? [...path, side, key] : next, money(item, unit, uk), true); }
       else add(next, /^\d{4}-\d\d-\d\d$/.test(String(item)) ? day(String(item), uk) : VALUES[String(item).replace(/^(CADENCE|NON_WORKING_DAY_RULE)_/, '')]?.[uk ? 1 : 0] ?? String(item));
     }
   };
@@ -54,9 +66,10 @@ export function SigningCard({ requestId, uk, codeRequired, onSigned }: { request
     const signed = isSigned(request);
     const sign = () => run(`sign:${request.id}`, async idempotency => {
       if (request.testSigning) return esign.testSignRequest(request.id, idempotency, code || undefined);
-      const { result } = await esign.signRequest(request.id, keyId, getActiveProvider(), { method: 'FILE', keyFile: file, password });
+      // The password leaves the page after every attempt, also a failed one.
+      const { result } = await esign.signRequest(request.id, keyId, getActiveProvider(), { method: 'FILE', keyFile: file, password }).finally(() => setPassword(''));
       return esign.uploadSignature(request.id, keyId, result.signature, idempotency, code || undefined);
-    }, next => { setCode(''); setPassword(''); report.current(next); loaded.reload(); });
+    }, next => { setCode(''); report.current(next); loaded.reload(); });
     return <div className="space-y-5">
       <Rows items={facts(request.displayJson, uk)} />
       <p className="text-sm text-slate-500">{uk ? 'Підписів' : 'Signatures'}: {request.signatureCount}.{!signed && ` ${uk ? 'Підписати до' : 'Sign before'} ${moment(request.expiresAt, uk)}.`}</p>

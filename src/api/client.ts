@@ -132,8 +132,9 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const protectedMutation = path.startsWith('/api/auth/') && !['GET', 'HEAD', 'OPTIONS'].includes(method);
   const send = async (retryAuth: boolean, retryCsrf: boolean): Promise<T> => {
     const headers: Record<string, string> = { ...opts.headers };
-    const multipart = body instanceof FormData;
-    if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
+    // Files and forms go as they are; a file needs its own Content-Type header.
+    const plain = body instanceof FormData || body instanceof Blob;
+    if (body !== undefined && !plain) headers['Content-Type'] = 'application/json';
     if (protectedMutation) {
       const protection = await getCsrfToken(); headers[protection.headerName] = protection.token;
     }
@@ -146,7 +147,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     const sentToken = headers.Authorization;
     const res = await fetch(apiUrl(path) + queryString(query), {
       method, headers, credentials: 'include', cache: 'no-store',
-      body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined, signal: signal ?? AbortSignal.timeout(15000),
+      body: plain ? body : body !== undefined ? JSON.stringify(body) : undefined, signal: signal ?? AbortSignal.timeout(15000),
     });
     if (auth && generation !== sessionGeneration()) throw new DOMException('Session changed', 'AbortError');
     if (res.status === 403 && protectedMutation && retryCsrf) { csrf = null; return send(retryAuth, false); }
