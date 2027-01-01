@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Language } from './types';
 import { LoginView } from './components/LoginView';
 import { DashboardView } from './components/DashboardView';
+import { useIdleLimit } from './idle';
 import { authApi, isAuthenticated, setUnauthorizedHandler } from './api';
 
 const AccountOpeningView = lazy(() => import('./components/AccountOpeningView').then(module => ({ default: module.AccountOpeningView })));
@@ -18,6 +19,7 @@ export default function App() {
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [endedIdle, setEndedIdle] = useState(false);
   
   // Track active legal entity after business sign-in
   const [activeLegalEntityId, setActiveLegalEntityId] = useState<string>(authApi.currentProfile() ?? '');
@@ -25,6 +27,7 @@ export default function App() {
   const handleLoginSuccess = (activeLegalEntityId?: string) => {
     setActiveLegalEntityId(activeLegalEntityId ?? authApi.currentProfile() ?? '');
     setHasSession(true);
+    setEndedIdle(false);
   };
 
   const handleLogout = async () => {
@@ -37,6 +40,8 @@ export default function App() {
       setIsSigningOut(false);
     }
   };
+
+  const secondsLeft = useIdleLimit(hasSession, () => { setEndedIdle(true); void handleLogout(); });
 
   // If a token refresh fails mid-session, drop back to the login screen.
   useEffect(() => {
@@ -75,6 +80,10 @@ export default function App() {
 
   return (
     <div id="dbo-app" className="min-h-screen bg-white">
+      {secondsLeft !== null && <div role="alert" className="fixed inset-x-4 bottom-4 z-[100] mx-auto flex max-w-lg flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 shadow-lg">
+        <span>{currentLanguage === 'en' ? `You will be signed out in ${secondsLeft} s because nothing has happened for a while.` : `Через бездіяльність ви вийдете з кабінету за ${secondsLeft} с.`}</span>
+        <button className="rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700">{currentLanguage === 'en' ? 'Stay signed in' : 'Залишитися'}</button></div>}
+      {endedIdle && !hasSession && !isSigningOut && <p role="status" className="border-b border-amber-200 bg-amber-50 p-3 text-center text-sm text-amber-900">{currentLanguage === 'en' ? 'You were signed out because nothing had happened for 15 minutes.' : 'Ви вийшли з кабінету: 15 хвилин не було жодних дій.'}</p>}
       <AnimatePresence mode="wait">
         {isOpeningAccount ? (
           <motion.div key="account-opening-wrapper" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full">

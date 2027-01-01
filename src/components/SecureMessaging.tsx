@@ -3,6 +3,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Download, Loader2, MessageSquare,
 import * as ticketsApi from '../api/messaging';
 import type { TicketDetailsView, TicketPriority, TicketStatus, TicketTopicView, TicketType, TicketTypeView, TicketView } from '../api/messaging';
 import { ApiError } from '../api/client';
+import { someoneIsHere } from '../idle';
 
 interface SecureMessagingProps {
   currentLanguage: 'en' | 'uk';
@@ -148,7 +149,7 @@ export const SecureMessaging: React.FC<SecureMessagingProps> = ({ currentLanguag
   useEffect(() => {
     let controller = new AbortController();
     const refresh = async () => {
-      if (document.visibilityState !== 'visible' || open.current.busy || open.current.creating) return;
+      if (document.visibilityState !== 'visible' || !someoneIsHere() || open.current.busy || open.current.creating) return;
       controller.abort();
       controller = new AbortController();
       const { signal } = controller;
